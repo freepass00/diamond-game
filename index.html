@@ -1223,7 +1223,8 @@ function cardHtml(icon, title, sub, sel, onclick) {
     + '</button>';
 }
 function currentModeIndex() {
-  if (G.threePlayer) return 7;
+  if (G.online && G.onlineThree) return 8;
+  if (G.threePlayer && !G.online) return 7;
   if (G.online) return 0;
   if (G.vsAi && !G.swapHomes) return 1;
   if (G.vsAi && G.pieceCount === 15) return 2;
@@ -1259,7 +1260,19 @@ function showMode() {
     + cardHtml("👥", tr("3인 대전 · 같은 색 반대편", "3 Players · Same Colour Across"),
         tr("🔴 빨강 · 🔵 파랑 · 🟡 노랑 · 말 15개 · 한 휴대폰",
            "🔴 Red · 🔵 Blue · 🟡 Yellow · 15 pieces · one phone"),
-        cur === 7, "pickMode(false,false,15,true)"));
+        cur === 7, "pickMode(false,false,15,true)")
+    + cardHtml("🌐", tr("온라인 3인 대전 · 같은 색 반대편", "Online 3 Players · Same Colour Across"),
+        tr("말 15개 · 두 명이 방 번호로 참가", "15 pieces · two guests join with the room code"),
+        cur === 8, "pickOnlineThree()"));
+}
+function pickOnlineThree() {
+  closeSheet();
+  G.threePlayer = true;
+  G.onlineThree = true;
+  G.swapHomes = false;
+  G.pieceCount = 15;
+  G.vsAi = false;
+  showOnline();
 }
 function pickMode(vsAi, swap, count, three) {
   closeSheet();
@@ -1279,6 +1292,7 @@ function showOnline() {
                                  "Tip: pick a match type first, then choose Online to host with that type.") + "</div>");
 }
 function createRoom() {
+  if (G.onlineThree) { G.threePlayer = true; G.swapHomes = false; G.pieceCount = 15; }
   G.roomCode = String(Math.floor(100000 + Math.random() * 900000));
   closeSheet();
   startOnline(true);
@@ -1338,7 +1352,7 @@ function showSettings() {
         + "</button>").join("")
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.4.0", "Version 1.4.0") + "</div>"
+    + tr("버전 1.4.1", "Version 1.4.1") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

@@ -353,12 +353,12 @@ function evaluateColor(color) {
     const [q, r] = k.split(",").map(Number);
     const p = {q, r};
     const d = Math.min(...goals.map(g => hexDist(p, g)));
-    score -= d * 10;
+    score -= d * 10 + d * d * 0.6;
     maxDist = Math.max(maxDist, d);
     if (goals.some(g => g.q === q && g.r === r)) { score += 45; inGoal++; }
     if (inCamp(startCamp(color), p)) score -= 25;
   }
-  return score - maxDist * 28 + inGoal * inGoal * 4;
+  return score - maxDist * 34 + inGoal * inGoal * 5;
 }
 function bestReplyGain(color) {
   const base = evaluateColor(color);
@@ -395,6 +395,41 @@ function ladderBonus(color) {
   }
   return bonus;
 }
+function candidateMoves(color, limit) {
+  const scored = [];
+  const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
+    .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
+  for (const from of mine) {
+    for (const tk of legalDestinations(color, from)) {
+      G.pieces.delete(key(from));
+      G.pieces.set(tk, color);
+      let sc = evaluateColor(color);
+      if (hasWon(color)) sc += 100000;
+      G.pieces.delete(tk);
+      G.pieces.set(key(from), color);
+      const [q, r] = tk.split(",").map(Number);
+      scored.push({from, to: {q, r}, sc});
+    }
+  }
+  scored.sort((a, b) => b.sc - a.sc);
+  return scored.slice(0, limit);
+}
+function positionValue() {
+  return evaluateColor(BLUE) - evaluateColor(RED) * 0.85
+    + ladderBonus(BLUE) - ladderBonus(RED) * 0.7;
+}
+function searchValue() {
+  let best = -1e18;
+  for (const mv of candidateMoves(BLUE, 10)) {
+    G.pieces.delete(key(mv.from));
+    G.pieces.set(key(mv.to), BLUE);
+    const v = hasWon(BLUE) ? 100000 : positionValue();
+    G.pieces.delete(key(mv.to));
+    G.pieces.set(key(mv.from), BLUE);
+    if (v > best) best = v;
+  }
+  return best;
+}
 function aiMove() {
   if (G.paused) { setTimeout(aiMove, 400); return; }
   if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
@@ -412,22 +447,29 @@ function aiMove() {
       allMoves.push([from, {q, r}]);
       let sc;
       if (G.aiLevel === 2) {
+        sc = positionValue();
+        let worst = 1e18;
+        for (const reply of candidateMoves(RED, 8)) {
+          G.pieces.delete(key(reply.from));
+          G.pieces.set(key(reply.to), RED);
+          const v = hasWon(RED) ? -100000 : searchValue();
+          G.pieces.delete(key(reply.to));
+          G.pieces.set(key(reply.from), RED);
+          if (v < worst) worst = v;
+        }
+        if (worst < 1e17) sc = worst;
+        sc += Math.random() * 0.3;
+      } else if (G.aiLevel === 1) {
         sc = evaluateColor(BLUE) + ladderBonus(BLUE)
           - bestReplyGain(RED) * 0.9 + Math.random() * 0.5;
-      } else if (G.aiLevel === 1) {
-        sc = evaluateColor(BLUE) + Math.random() * 6;
       } else {
-        sc = evaluateColor(BLUE) + Math.random() * 60;
+        sc = evaluateColor(BLUE) + Math.random() * 6;
       }
       if (hasWon(BLUE)) sc += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), BLUE);
       if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = {q, r}; }
     }
-  }
-  if (G.aiLevel === 0 && allMoves.length && Math.random() < 0.35) {
-    const mv = allMoves[Math.floor(Math.random() * allMoves.length)];
-    bestFrom = mv[0]; bestTo = mv[1];
   }
   G.aiThinking = false;
   if (!bestFrom) {

@@ -132,6 +132,7 @@ const G = {
   timeLimitSec: parseInt(localStorage.getItem("timeLimitSec") || "0", 10),
   showHints: localStorage.getItem("showHints") !== "0",
   aiLevel: parseInt(localStorage.getItem("aiLevel") || "2", 10),
+  orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
   keepScreenOn: true,
   invalidMark: null, invalidUntil: 0,
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
@@ -1271,8 +1272,15 @@ function showSettings() {
     + '<button class="' + (!G.showHints ? "sel" : "") + '" onclick="setHints(false)">'
     + tr("숨기기", "Hide") + "</button>"
     + "</div>"
+    + '<div class="secttl">' + tr("🔄 화면 방향", "🔄 Screen Orientation") + "</div>"
+    + '<div class="chiprow">'
+    + [0, 1, 2].map(l => '<button class="' + (G.orientationMode === l ? "sel" : "")
+        + '" onclick="setOrientation(' + l + ')">'
+        + [tr("자동", "Auto"), tr("세로 고정", "Portrait"), tr("가로 고정", "Landscape")][l]
+        + "</button>").join("")
+    + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.1.1", "Version 1.1.1") + "</div>"
+    + tr("버전 1.2.0", "Version 1.2.0") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1284,6 +1292,23 @@ function setTimeLimit(l) {
   refreshTurnTimer();
   showSettings();
   updateUI();
+}
+function setOrientation(v) {
+  G.orientationMode = v;
+  localStorage.setItem("orientationMode", String(v));
+  applyOrientation();
+  showSettings();
+}
+function applyOrientation() {
+  try {
+    if (G.orientationMode === 1 && screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock("portrait").catch(() => {});
+    } else if (G.orientationMode === 2 && screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock("landscape").catch(() => {});
+    } else if (screen.orientation && screen.orientation.unlock) {
+      screen.orientation.unlock();
+    }
+  } catch (e) {}
 }
 function setAiLevel(v) {
   G.aiLevel = v;

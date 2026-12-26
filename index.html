@@ -106,7 +106,7 @@
 
 <script>
 "use strict";
-const RED = 1, BLUE = 2;
+const RED = 1, BLUE = 2, YELLOW = 3;
 const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 const key = p => p.q + "," + p.r;
 const holes = [];
@@ -123,7 +123,7 @@ const holeSet = new Set(holes.map(key));
 
 const G = {
   pieces: new Map(), turn: RED, moveCount: 0,
-  vsAi: true, swapHomes: false, pieceCount: 15,
+  vsAi: true, swapHomes: false, pieceCount: 15, threePlayer: false,
   online: false, isHost: false, waitingOpponent: false, myColor: RED, roomCode: "",
   gameOver: false, aiThinking: false, selected: null, legal: new Set(),
   lastFrom: null, lastTo: null,
@@ -153,8 +153,18 @@ function inCamp(camp, p) {
   }
   return false;
 }
-function startCamp(c) { return G.swapHomes ? (c === RED ? "Ybot" : "Ytop") : (c === RED ? "Rlr" : "Bll"); }
-function goalCamp(c) { return G.swapHomes ? (c === RED ? "Ytop" : "Ybot") : (c === RED ? "Rul" : "Bur"); }
+function startCamp(c) {
+  if (c === YELLOW) return "Ybot";
+  return G.swapHomes ? (c === RED ? "Ybot" : "Ytop") : (c === RED ? "Rlr" : "Bll");
+}
+function goalCamp(c) {
+  if (c === YELLOW) return "Ytop";
+  return G.swapHomes ? (c === RED ? "Ytop" : "Ybot") : (c === RED ? "Rul" : "Bur");
+}
+function nextTurn(c) {
+  if (!G.threePlayer) return c === RED ? BLUE : RED;
+  return c === RED ? BLUE : (c === BLUE ? YELLOW : RED);
+}
 function isBoundary(camp, p) {
   const s = -p.q - p.r;
   switch (camp) {
@@ -236,6 +246,9 @@ function newGame() {
   G.pieces = new Map();
   for (const p of campHoles(startCamp(RED), G.pieceCount === 17)) G.pieces.set(key(p), RED);
   for (const p of campHoles(startCamp(BLUE), G.pieceCount === 17)) G.pieces.set(key(p), BLUE);
+  if (G.threePlayer) {
+    for (const p of campHoles(startCamp(YELLOW), false)) G.pieces.set(key(p), YELLOW);
+  }
   G.turn = RED; G.moveCount = 0; G.gameOver = false; G.aiThinking = false;
   G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
   G.invalidMark = null; G.history = [];
@@ -305,6 +318,7 @@ function doMove(from, to) {
   if (hasWon(color)) {
     G.gameOver = true;
     G.winnerMessage = color === RED ? tr("빨간 말이 이겼어요!", "Red wins!")
+      : color === YELLOW ? tr("노란 말이 이겼어요!", "Yellow wins!")
       : (G.vsAi ? tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!") : tr("파란 말이 이겼어요!", "Blue wins!"));
     updateUI();
     if (G.online && !G.applyingRemote) sendSync("STATE");
@@ -315,7 +329,7 @@ function doMove(from, to) {
 }
 function endTurn() {
   G.moveCount++;
-  G.turn = G.turn === RED ? BLUE : RED;
+  G.turn = nextTurn(G.turn);
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer();
   updateUI();
@@ -440,8 +454,9 @@ function elapsedText() {
 }
 
 // ---------- Online (MQTT over WebSocket) ----------
-function setMode(vsAi, swap, count) {
+function setMode(vsAi, swap, count, three) {
   G.vsAi = vsAi; G.swapHomes = swap; G.pieceCount = count;
+  G.threePlayer = !!three;
   stopOnline();
   if (!G.started) G.started = true;
   newGame();
@@ -796,7 +811,7 @@ function draw() {
     ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
-    ctx.fillStyle = color === RED ? "#d93b2b" : "#2457c7"; ctx.fill();
+    ctx.fillStyle = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7"; ctx.fill();
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
     ctx.beginPath();
     ctx.arc(pt.x - rad * 0.32, pt.y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
@@ -939,7 +954,8 @@ function toast(msg) {
 }
 function modeLong() {
   const base = G.online ? tr("온라인 대전", "Online Match")
-    : (G.vsAi ? tr("AI 대전", "AI") : tr("2인 대전", "2 Players"));
+    : (G.threePlayer ? tr("3인 대전", "3 Players")
+       : G.vsAi ? tr("AI 대전", "AI") : tr("2인 대전", "2 Players"));
   const kind = G.swapHomes ? tr(" · 노란색 집 바꾸기", " · Yellow Swap")
                            : tr(" · 같은 색 반대편", " · Same Colour");
   return base + kind + tr(" · 말 ", " · ") + G.pieceCount + tr("개", " pieces");
@@ -957,6 +973,9 @@ function updateBanner() {
   } else if (G.online && G.waitingOpponent) {
     title = tr("🌐  상대를 기다리는 중이에요", "🌐  Waiting for opponent");
     colors = ["#786e63", "#57504a"];
+  } else if (G.turn === YELLOW) {
+    colors = ["#e8b020", "#b28010"];
+    title = "🟡  " + tr("노란 말 차례예요", "Yellow's turn");
   } else if (G.turn === RED) {
     colors = ["#e85442", "#b3261c"];
     title = G.online
@@ -996,7 +1015,8 @@ function updateUI() {
   $("langBtn").textContent = G.english ? "한국어" : "Eng";
   $("pauseBtn").textContent = G.paused ? "▶" : "⏸";
   $("modeBtn").textContent = G.online ? tr("🌐 온라인", "🌐 Online")
-    : (G.vsAi ? "🤖 AI" : tr("👥 2인", "👥 2P")) + (G.swapHomes ? " 🟡" : " ◆") + G.pieceCount;
+    : (G.threePlayer ? tr("👥 3인", "👥 3P") : G.vsAi ? "🤖 AI" : tr("👥 2인", "👥 2P"))
+      + (G.swapHomes ? " 🟡" : " ◆") + G.pieceCount;
   $("newBtn").textContent = tr("↻  새 게임", "↻  New Game");
   $("undoBtn").textContent = tr("↩  무르기", "↩  Undo");
   $("zoomBtn").textContent = tr("🔍  확대 초기화", "🔍  Zoom Reset");
@@ -1040,6 +1060,7 @@ function cardHtml(icon, title, sub, sel, onclick) {
     + '</button>';
 }
 function currentModeIndex() {
+  if (G.threePlayer) return 7;
   if (G.online) return 0;
   if (G.vsAi && !G.swapHomes) return 1;
   if (G.vsAi && G.pieceCount === 15) return 2;
@@ -1071,11 +1092,15 @@ function showMode() {
         cur === 5, "pickMode(false,true,15)")
     + cardHtml("👥", tr("2인 대전 · 노란색 집 바꾸기", "2 Players · Yellow Home Swap"),
         tr("🟡 위아래 노란 진영 교환 · 말 17개 · 한 휴대폰", "🟡 Swap yellow camps · 17 pieces · one phone"),
-        cur === 6, "pickMode(false,true,17)"));
+        cur === 6, "pickMode(false,true,17)")
+    + cardHtml("👥", tr("3인 대전 · 같은 색 반대편", "3 Players · Same Colour Across"),
+        tr("🔴 빨강 · 🔵 파랑 · 🟡 노랑 · 말 15개 · 한 휴대폰",
+           "🔴 Red · 🔵 Blue · 🟡 Yellow · 15 pieces · one phone"),
+        cur === 7, "pickMode(false,false,15,true)"));
 }
-function pickMode(vsAi, swap, count) {
+function pickMode(vsAi, swap, count, three) {
   closeSheet();
-  setMode(vsAi, swap, count);
+  setMode(vsAi, swap, count, three);
 }
 function showOnline() {
   openSheet("<h2>" + tr("온라인 2인 대전", "Online 2 Players") + "</h2>"

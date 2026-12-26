@@ -435,7 +435,7 @@ function aiMove() {
   if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
   G.history.push(encode());
   let bestFrom = null, bestTo = null, bestScore = -1e18;
-  const allMoves = [];
+  const scored = [];
   const blues = [...G.pieces.entries()].filter(([, c]) => c === BLUE)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; })
     .sort(() => Math.random() - 0.5);
@@ -444,33 +444,48 @@ function aiMove() {
       const [q, r] = tk.split(",").map(Number);
       G.pieces.delete(key(from));
       G.pieces.set(tk, BLUE);
-      allMoves.push([from, {q, r}]);
-      let sc;
-      if (G.aiLevel === 2) {
-        sc = positionValue();
-        let worst = 1e18;
-        for (const reply of candidateMoves(RED, 8)) {
-          G.pieces.delete(key(reply.from));
-          G.pieces.set(key(reply.to), RED);
-          const v = hasWon(RED) ? -100000 : searchValue();
-          G.pieces.delete(key(reply.to));
-          G.pieces.set(key(reply.from), RED);
-          if (v < worst) worst = v;
-        }
-        if (worst < 1e17) sc = worst;
-        sc += Math.random() * 0.3;
-      } else if (G.aiLevel === 1) {
-        sc = evaluateColor(BLUE) + ladderBonus(BLUE)
-          - bestReplyGain(RED) * 0.9 + Math.random() * 0.5;
-      } else {
-        sc = evaluateColor(BLUE) + Math.random() * 6;
-      }
+      let sc = evaluateColor(BLUE) + ladderBonus(BLUE);
       if (hasWon(BLUE)) sc += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), BLUE);
-      if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = {q, r}; }
+      scored.push({from, to: {q, r}, sc});
     }
   }
+  scored.sort((a, b) => b.sc - a.sc);
+  const budgetEnd = Date.now() + 2500;
+  const searchCount = G.aiLevel === 2 ? Math.min(12, scored.length) : scored.length;
+  for (let idx = 0; idx < searchCount; idx++) {
+    const from = scored[idx].from, to = scored[idx].to;
+    G.pieces.delete(key(from));
+    G.pieces.set(key(to), BLUE);
+    let sc;
+    if (G.aiLevel === 2) {
+      sc = positionValue();
+      let worst = 1e18;
+      for (const reply of candidateMoves(RED, 6)) {
+        if (Date.now() > budgetEnd) break;
+        G.pieces.delete(key(reply.from));
+        G.pieces.set(key(reply.to), RED);
+        const v = hasWon(RED) ? -100000 : searchValue();
+        G.pieces.delete(key(reply.to));
+        G.pieces.set(key(reply.from), RED);
+        if (v < worst) worst = v;
+      }
+      if (worst < 1e17) sc = worst;
+      sc += Math.random() * 0.3;
+    } else if (G.aiLevel === 1) {
+      sc = evaluateColor(BLUE) + ladderBonus(BLUE)
+        - bestReplyGain(RED) * 0.9 + Math.random() * 0.5;
+    } else {
+      sc = evaluateColor(BLUE) + Math.random() * 6;
+    }
+    if (hasWon(BLUE)) sc += 100000;
+    G.pieces.delete(key(to));
+    G.pieces.set(key(from), BLUE);
+    if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = to; }
+    if (G.aiLevel === 2 && Date.now() > budgetEnd && bestFrom) break;
+  }
+  if (!bestFrom && scored.length) { bestFrom = scored[0].from; bestTo = scored[0].to; }
   G.aiThinking = false;
   if (!bestFrom) {
     toast(tr("AI가 움직일 곳이 없어 차례를 넘겨요", "AI has no move and passes"));
@@ -517,7 +532,7 @@ function resumeGame() {
   updateUI();
 }
 function refreshTurnTimer() {
-  if (G.paused || G.timeLimitSec <= 0 || G.gameOver) {
+  if (G.paused || G.timeLimitSec <= 0 || G.gameOver || (G.vsAi && G.turn === BLUE)) {
     if (!G.paused) G.turnDeadlineAt = 0;
     return;
   }
@@ -534,6 +549,8 @@ setInterval(() => {
   else updateBanner();
 }, 200);
 function onTurnTimeout() {
+  if (G.timeLimitSec <= 0 || !G.turnDeadlineAt) return;
+  if (G.aiThinking || (G.vsAi && G.turn === BLUE)) return;
   if (G.gameOver || G.aiThinking) return;
   if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
   if (G.vsAi && G.turn === BLUE) return;
@@ -1255,12 +1272,13 @@ function showSettings() {
     + tr("숨기기", "Hide") + "</button>"
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.1.0", "Version 1.1.0") + "</div>"
+    + tr("버전 1.1.1", "Version 1.1.1") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
 function setTimeLimit(l) {
   G.timeLimitSec = l;
+  if (l <= 0) { G.turnDeadlineAt = 0; G.timerTurnKey = ""; }
   localStorage.setItem("timeLimitSec", String(l));
   G.timerTurnKey = "";
   refreshTurnTimer();

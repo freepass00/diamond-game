@@ -131,6 +131,7 @@ const G = {
   english: localStorage.getItem("english") === "1",
   timeLimitSec: parseInt(localStorage.getItem("timeLimitSec") || "0", 10),
   showHints: localStorage.getItem("showHints") !== "0",
+  aiLevel: parseInt(localStorage.getItem("aiLevel") || "2", 10),
   keepScreenOn: true,
   invalidMark: null, invalidUntil: 0,
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
@@ -344,26 +345,62 @@ function endTurn() {
 function hexDist(a, b) {
   return (Math.abs(a.q-b.q) + Math.abs(a.r-b.r) + Math.abs((-a.q-a.r)-(-b.q-b.r))) / 2;
 }
-function evaluateBlue() {
-  const goals = campHoles(goalCamp(BLUE), G.pieceCount === 17);
-  let score = 0, maxDist = 0;
+function evaluateColor(color) {
+  const goals = campHoles(goalCamp(color), G.pieceCount === 17);
+  let score = 0, maxDist = 0, inGoal = 0;
   for (const [k, c] of G.pieces) {
-    if (c !== BLUE) continue;
+    if (c !== color) continue;
     const [q, r] = k.split(",").map(Number);
     const p = {q, r};
     const d = Math.min(...goals.map(g => hexDist(p, g)));
     score -= d * 10;
     maxDist = Math.max(maxDist, d);
-    if (goals.some(g => g.q === q && g.r === r)) score += 45;
-    if (inCamp(startCamp(BLUE), p)) score -= 25;
+    if (goals.some(g => g.q === q && g.r === r)) { score += 45; inGoal++; }
+    if (inCamp(startCamp(color), p)) score -= 25;
   }
-  return score - maxDist * 28;
+  return score - maxDist * 28 + inGoal * inGoal * 4;
+}
+function bestReplyGain(color) {
+  const base = evaluateColor(color);
+  let best = 0;
+  const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
+    .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
+  for (const from of mine) {
+    for (const tk of legalDestinations(color, from)) {
+      G.pieces.delete(key(from));
+      G.pieces.set(tk, color);
+      let gain = evaluateColor(color) - base;
+      if (hasWon(color)) gain += 100000;
+      G.pieces.delete(tk);
+      G.pieces.set(key(from), color);
+      if (gain > best) best = gain;
+    }
+  }
+  return best;
+}
+function ladderBonus(color) {
+  const goals = campHoles(goalCamp(color), G.pieceCount === 17);
+  const distTo = p => Math.min(...goals.map(g => hexDist(p, g)));
+  let bonus = 0;
+  const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
+    .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
+  for (const from of mine) {
+    const dFrom = distTo(from);
+    let bestGain = 0;
+    for (const tk of legalDestinations(color, from)) {
+      const [q, r] = tk.split(",").map(Number);
+      bestGain = Math.max(bestGain, dFrom - distTo({q, r}));
+    }
+    if (bestGain >= 2) bonus += bestGain * 3;
+  }
+  return bonus;
 }
 function aiMove() {
   if (G.paused) { setTimeout(aiMove, 400); return; }
   if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
   G.history.push(encode());
   let bestFrom = null, bestTo = null, bestScore = -1e18;
+  const allMoves = [];
   const blues = [...G.pieces.entries()].filter(([, c]) => c === BLUE)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; })
     .sort(() => Math.random() - 0.5);
@@ -372,12 +409,25 @@ function aiMove() {
       const [q, r] = tk.split(",").map(Number);
       G.pieces.delete(key(from));
       G.pieces.set(tk, BLUE);
-      let sc = evaluateBlue() + Math.random() * 2;
+      allMoves.push([from, {q, r}]);
+      let sc;
+      if (G.aiLevel === 2) {
+        sc = evaluateColor(BLUE) + ladderBonus(BLUE)
+          - bestReplyGain(RED) * 0.9 + Math.random() * 0.5;
+      } else if (G.aiLevel === 1) {
+        sc = evaluateColor(BLUE) + Math.random() * 6;
+      } else {
+        sc = evaluateColor(BLUE) + Math.random() * 60;
+      }
       if (hasWon(BLUE)) sc += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), BLUE);
       if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = {q, r}; }
     }
+  }
+  if (G.aiLevel === 0 && allMoves.length && Math.random() < 0.35) {
+    const mv = allMoves[Math.floor(Math.random() * allMoves.length)];
+    bestFrom = mv[0]; bestTo = mv[1];
   }
   G.aiThinking = false;
   if (!bestFrom) {
@@ -1148,6 +1198,13 @@ function showSettings() {
         + '" onclick="setTimeLimit(' + l + ')">'
         + (l === 0 ? tr("없음", "Off") : l + tr("초", "s")) + "</button>").join("")
     + "</div>"
+    + '<div class="secttl">' + tr("🤖 AI 난이도", "🤖 AI Difficulty") + "</div>"
+    + '<div class="chiprow">'
+    + [0, 1, 2].map(l => '<button class="' + (G.aiLevel === l ? "sel" : "")
+        + '" onclick="setAiLevel(' + l + ')">'
+        + [tr("쉬움", "Easy"), tr("보통", "Normal"), tr("어려움", "Hard")][l]
+        + "</button>").join("")
+    + "</div>"
     + '<div class="secttl">' + tr("💡 갈 수 있는 길 힌트", "💡 Move Hints") + "</div>"
     + '<div class="chiprow">'
     + '<button class="' + (G.showHints ? "sel" : "") + '" onclick="setHints(true)">'
@@ -1165,6 +1222,11 @@ function setTimeLimit(l) {
   refreshTurnTimer();
   showSettings();
   updateUI();
+}
+function setAiLevel(v) {
+  G.aiLevel = v;
+  localStorage.setItem("aiLevel", String(v));
+  showSettings();
 }
 function setHints(v) {
   G.showHints = v;

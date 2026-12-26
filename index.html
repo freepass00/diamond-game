@@ -154,10 +154,12 @@ function inCamp(camp, p) {
   return false;
 }
 function startCamp(c) {
+  if (G.threePlayer) return c === RED ? "Rul" : c === BLUE ? "Bur" : "Ybot";
   if (c === YELLOW) return "Ybot";
   return G.swapHomes ? (c === RED ? "Ybot" : "Ytop") : (c === RED ? "Rlr" : "Bll");
 }
 function goalCamp(c) {
+  if (G.threePlayer) return c === RED ? "Rlr" : c === BLUE ? "Bll" : "Ytop";
   if (c === YELLOW) return "Ytop";
   return G.swapHomes ? (c === RED ? "Ytop" : "Ybot") : (c === RED ? "Rul" : "Bur");
 }

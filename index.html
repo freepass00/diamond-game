@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="다이아몬드">
+<meta name="theme-color" content="#fdf6e9">
+<title>다이아몬드 게임</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23fdf6e9'/%3E%3Cpolygon points='90,18 150,54 150,126 90,162 30,126 30,54' fill='%23ffc400'/%3E%3Ccircle cx='90' cy='90' r='26' fill='%23d63a2c' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; height:100%; overscroll-behavior:none; }
+  body {
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: linear-gradient(#fdf8ee, #f0e8d6);
+    color:#3a2c1c; display:flex; flex-direction:column;
+    padding: calc(env(safe-area-inset-top) + 6px) 14px calc(env(safe-area-inset-bottom) + 14px);
+    user-select:none; -webkit-user-select:none;
+  }
+  header { display:flex; align-items:center; gap:6px; }
+  .titlebox { flex:1; text-align:center; min-width:0; }
+  #title { font-size:25px; font-weight:800; color:#5c3312; white-space:nowrap;
+           text-shadow:1px 2px 2px rgba(161,110,41,.45); line-height:1.15; }
+  #subtitle { font-family:Georgia, serif; font-style:italic; font-size:13px;
+              letter-spacing:2px; color:rgba(110,92,69,.65); white-space:nowrap; }
+  button {
+    font-family:inherit; font-weight:700; color:#4a3821; cursor:pointer;
+    background:linear-gradient(#fffdf5, #e8dbbf); border:1px solid #c4aa80;
+    border-radius:14px; box-shadow:0 2px 4px rgba(0,0,0,.16);
+  }
+  button:active { transform:translateY(1px); }
+  .hbtn { width:46px; height:36px; font-size:15px; flex:none; }
+  #langBtn { width:52px; font-size:12px; }
+  #banner { margin-top:6px; border-radius:18px; padding:8px 12px; text-align:center;
+            color:#fff; border:1px solid rgba(255,255,255,.45);
+            box-shadow:0 2px 5px rgba(0,0,0,.18); }
+  #bannerTitle { font-size:18px; font-weight:800; white-space:nowrap; overflow:hidden; }
+  #bannerSub { font-size:12px; opacity:.92; white-space:nowrap; overflow:hidden; margin-top:2px; }
+  #boardWrap { flex:1; min-height:0; position:relative; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  .menurow { display:flex; gap:8px; margin-top:8px; }
+  .menurow button { flex:1; height:54px; font-size:13px; white-space:nowrap; overflow:hidden; }
+  #toast { position:fixed; left:50%; bottom:150px; transform:translateX(-50%);
+           background:rgba(0,0,0,.78); color:#fff; padding:10px 18px; border-radius:20px;
+           font-size:15px; font-weight:600; opacity:0; transition:opacity .25s;
+           pointer-events:none; white-space:nowrap; z-index:50; }
+  .overlay { position:fixed; inset:0; background:rgba(40,30,18,.45); z-index:40;
+             display:none; align-items:flex-end; justify-content:center; }
+  .overlay.open { display:flex; }
+  .sheet { background:#fffaf0; width:100%; max-width:560px; max-height:82vh; overflow:auto;
+           border-radius:20px 20px 0 0; padding:18px 16px calc(env(safe-area-inset-bottom) + 18px); }
+  .sheet h2 { margin:0 0 12px; font-size:18px; text-align:center; }
+  .card { display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+          padding:12px 14px; margin-bottom:10px; border-radius:14px; }
+  .card .icon { font-size:26px; width:44px; text-align:center; flex:none; }
+  .card .t { font-size:16px; font-weight:800; color:#3b2c1c; }
+  .card .s { font-size:12px; font-weight:400; color:#78664f; margin-top:2px; }
+  .card .check { margin-left:auto; font-size:22px; color:#c48414; font-weight:800; }
+  .card.sel { background:linear-gradient(#fff5d6, #f8dea1); border:2px solid #c48414; }
+  .secttl { font-size:16px; font-weight:800; margin:14px 0 8px; }
+  .chiprow { display:flex; gap:6px; }
+  .chiprow button { flex:1; height:44px; font-size:13px; }
+  .chiprow button.sel { background:linear-gradient(#ffe6aa, #f8cd6e); border:2px solid #c48414; }
+  .dlgbtns { display:flex; gap:8px; margin-top:14px; }
+  .dlgbtns button { flex:1; height:48px; font-size:15px; }
+  .dlgbtns .primary { background:linear-gradient(#ffe6aa, #f8cd6e); border-color:#c48414; }
+  input[type=text], input[type=number] {
+    flex:1; height:46px; font-size:17px; padding:0 12px; border:1px solid #c4aa80;
+    border-radius:12px; background:#fff; min-width:0;
+  }
+  .joinrow { display:flex; gap:8px; }
+  .joinrow button { width:84px; height:46px; font-size:15px; flex:none; }
+  .helptext { font-size:15px; line-height:1.55; white-space:pre-line; }
+  .note { font-size:12px; color:#78664f; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <button class="hbtn" id="settingsBtn">⚙</button>
+  <button class="hbtn" id="pauseBtn">▶</button>
+  <div class="titlebox">
+    <div id="title">다이아몬드 게임</div>
+    <div id="subtitle">Chinese Checkers</div>
+  </div>
+  <button class="hbtn" id="langBtn">Eng</button>
+</header>
+<div id="banner">
+  <div id="bannerTitle"></div>
+  <div id="bannerSub"></div>
+</div>
+<div id="boardWrap"><canvas id="board"></canvas></div>
+<div class="menurow">
+  <button id="modeBtn"></button>
+  <button id="newBtn"></button>
+  <button id="undoBtn"></button>
+</div>
+<div class="menurow">
+  <button id="zoomBtn"></button>
+  <button id="screenBtn"></button>
+  <button id="helpBtn"></button>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<script>
+"use strict";
+const RED = 1, BLUE = 2;
+const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const key = p => p.q + "," + p.r;
+const holes = [];
+for (let q = -8; q <= 8; q++) for (let r = -8; r <= 8; r++) {
+  const s = -q - r;
+  if (Math.abs(s) > 8) continue;
+  let inside = 0;
+  if (Math.abs(q) <= 4) inside++;
+  if (Math.abs(r) <= 4) inside++;
+  if (Math.abs(s) <= 4) inside++;
+  if (inside >= 2) holes.push({q, r});
+}
+const holeSet = new Set(holes.map(key));
+
+const G = {
+  pieces: new Map(), turn: RED, moveCount: 0,
+  vsAi: true, swapHomes: false, pieceCount: 15,
+  online: false, isHost: false, waitingOpponent: false, myColor: RED, roomCode: "",
+  gameOver: false, aiThinking: false, selected: null, legal: new Set(),
+  lastFrom: null, lastTo: null,
+  paused: true, started: false,
+  english: localStorage.getItem("english") === "1",
+  timeLimitSec: parseInt(localStorage.getItem("timeLimitSec") || "0", 10),
+  showHints: localStorage.getItem("showHints") !== "0",
+  keepScreenOn: true,
+  invalidMark: null, invalidUntil: 0,
+  history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
+  pauseStartedAt: 0, pauseRemaining: 0, applyingRemote: false,
+  myId: Math.floor(Math.random() * 0xffffffff).toString(16),
+  mqtt: null, winnerMessage: ""
+};
+function tr(ko, en) { return G.english ? en : ko; }
+
+// ---------- Camps ----------
+function inCamp(camp, p) {
+  const s = -p.q - p.r;
+  switch (camp) {
+    case "Ytop": return p.r <= -4 && p.q >= 0 && p.q <= 4;
+    case "Ybot": return p.r >= 4 && p.q >= -4 && p.q <= 0;
+    case "Rul": return s >= 4 && p.r >= -4 && p.r <= 0;
+    case "Rlr": return s <= -4 && p.r >= 0 && p.r <= 4;
+    case "Bur": return p.q >= 4 && s >= -4 && s <= 0;
+    case "Bll": return p.q <= -4 && s >= 0 && s <= 4;
+  }
+  return false;
+}
+function startCamp(c) { return G.swapHomes ? (c === RED ? "Ybot" : "Ytop") : (c === RED ? "Rlr" : "Bll"); }
+function goalCamp(c) { return G.swapHomes ? (c === RED ? "Ytop" : "Ybot") : (c === RED ? "Rul" : "Bur"); }
+function isBoundary(camp, p) {
+  const s = -p.q - p.r;
+  switch (camp) {
+    case "Ytop": return p.r === -4;
+    case "Ybot": return p.r === 4;
+    case "Rul": return s === 4;
+    case "Rlr": return s === -4;
+    case "Bur": return p.q === 4;
+    case "Bll": return p.q === -4;
+  }
+  return false;
+}
+function allowedFinal(color, p) {
+  for (const camp of ["Ytop","Ybot","Rul","Rlr","Bur","Bll"]) {
+    if (camp === startCamp(color) || camp === goalCamp(color)) continue;
+    if (inCamp(camp, p) && !isBoundary(camp, p)) return false;
+  }
+  return true;
+}
+function extraHoles(camp) {
+  const b = holes.filter(p => inCamp(camp, p) && isBoundary(camp, p))
+                 .sort((a, b2) => a.q - b2.q || a.r - b2.r);
+  const out = [];
+  if (b.length >= 2) {
+    const f = b[0], s2 = b[1], l = b[b.length-1], bl = b[b.length-2];
+    const e1 = {q: f.q - (s2.q - f.q), r: f.r - (s2.r - f.r)};
+    const e2 = {q: l.q + (l.q - bl.q), r: l.r + (l.r - bl.r)};
+    if (holeSet.has(key(e1))) out.push(e1);
+    if (holeSet.has(key(e2))) out.push(e2);
+  }
+  return out;
+}
+function designatedExtras(color) {
+  if (G.pieceCount !== 17) return [];
+  return extraHoles(startCamp(color)).concat(extraHoles(goalCamp(color)));
+}
+function campHoles(camp, withExtras) {
+  let out = holes.filter(p => inCamp(camp, p));
+  if (withExtras) out = out.concat(extraHoles(camp));
+  return out;
+}
+function legalDestinations(color, from) {
+  const out = new Set();
+  const extras = new Set(designatedExtras(color).map(key));
+  for (const [dq, dr] of DIRS) {
+    const adj = {q: from.q + dq, r: from.r + dr};
+    if (holeSet.has(key(adj)) && !G.pieces.has(key(adj))
+        && (allowedFinal(color, adj) || extras.has(key(adj)))) out.add(key(adj));
+  }
+  const board = new Map(G.pieces);
+  board.delete(key(from));
+  const stack = [[from, new Set([key(from)])]];
+  while (stack.length) {
+    const [cur, visited] = stack.pop();
+    for (const [dq, dr] of DIRS) {
+      const adj = {q: cur.q + dq, r: cur.r + dr};
+      const land = {q: cur.q + dq*2, r: cur.r + dr*2};
+      if (!holeSet.has(key(adj)) || !board.has(key(adj))) continue;
+      if (!holeSet.has(key(land)) || board.has(key(land)) || visited.has(key(land))) continue;
+      if (allowedFinal(color, land) || extras.has(key(land))) out.add(key(land));
+      const v2 = new Set(visited); v2.add(key(land));
+      stack.push([land, v2]);
+    }
+  }
+  return out;
+}
+function hasWon(color) {
+  const goal = campHoles(goalCamp(color), G.pieceCount === 17);
+  let own = 0, filled = 0;
+  for (const p of goal) {
+    const c = G.pieces.get(key(p));
+    if (c) { filled++; if (c === color) own++; }
+  }
+  return filled === goal.length && own >= goal.length - 2;
+}
+
+// ---------- Game flow ----------
+function newGame() {
+  G.pieces = new Map();
+  for (const p of campHoles(startCamp(RED), G.pieceCount === 17)) G.pieces.set(key(p), RED);
+  for (const p of campHoles(startCamp(BLUE), G.pieceCount === 17)) G.pieces.set(key(p), BLUE);
+  G.turn = RED; G.moveCount = 0; G.gameOver = false; G.aiThinking = false;
+  G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
+  G.invalidMark = null; G.history = [];
+  G.gameStartedAt = Date.now(); G.timerTurnKey = "";
+  G.paused = !G.started;
+  refreshTurnTimer();
+  updateUI();
+  if (G.online && !G.applyingRemote) sendSync("NEW");
+}
+function encode() {
+  let sb = G.turn + ";" + G.moveCount + ";";
+  const keys = [...G.pieces.keys()].sort();
+  for (const k of keys) sb += k + "," + G.pieces.get(k) + "|";
+  return sb;
+}
+function decode(code) {
+  const parts = code.split(";");
+  if (parts.length < 2) return;
+  G.turn = parseInt(parts[0], 10) || RED;
+  G.moveCount = parseInt(parts[1], 10) || 0;
+  G.pieces = new Map();
+  if (parts.length > 2) {
+    for (const item of parts[2].split("|")) {
+      if (!item) continue;
+      const f = item.split(",");
+      if (f.length === 3) G.pieces.set(f[0] + "," + f[1], parseInt(f[2], 10));
+    }
+  }
+  G.gameOver = false; G.aiThinking = false;
+  G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
+  refreshTurnTimer();
+}
+function undo() {
+  if (G.aiThinking || G.history.length === 0) return;
+  decode(G.history.pop());
+  if (G.vsAi && G.turn === BLUE && G.history.length) decode(G.history.pop());
+  updateUI();
+  if (G.online && !G.applyingRemote) sendSync("STATE");
+}
+function onTap(p) {
+  if (G.paused || G.gameOver || G.aiThinking) return;
+  if (G.vsAi && G.turn === BLUE) return;
+  if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
+  if (G.selected && G.legal.has(key(p))) { doMove(G.selected, p); return; }
+  const c = G.pieces.get(key(p));
+  if (!G.showHints && G.selected && !G.legal.has(key(p)) && c !== G.turn) {
+    G.invalidMark = p; G.invalidUntil = Date.now() + 800;
+    toast(tr("갈 수 없는 곳이에요", "You cannot move there"));
+    draw();
+    setTimeout(draw, 850);
+    return;
+  }
+  if (c === G.turn) {
+    G.selected = p;
+    G.legal = legalDestinations(G.turn, p);
+    if (G.legal.size === 0) toast(tr("이 말은 움직일 곳이 없어요", "This piece cannot move"));
+    draw();
+  }
+}
+function doMove(from, to) {
+  G.history.push(encode());
+  const color = G.pieces.get(key(from)) || G.turn;
+  G.pieces.delete(key(from));
+  G.pieces.set(key(to), color);
+  G.lastFrom = from; G.lastTo = to;
+  G.selected = null; G.legal = new Set();
+  if (hasWon(color)) {
+    G.gameOver = true;
+    G.winnerMessage = color === RED ? tr("빨간 말이 이겼어요!", "Red wins!")
+      : (G.vsAi ? tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!") : tr("파란 말이 이겼어요!", "Blue wins!"));
+    updateUI();
+    if (G.online && !G.applyingRemote) sendSync("STATE");
+    showGameOver();
+    return;
+  }
+  endTurn();
+}
+function endTurn() {
+  G.moveCount++;
+  G.turn = G.turn === RED ? BLUE : RED;
+  G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
+  refreshTurnTimer();
+  updateUI();
+  if (G.online && !G.applyingRemote) sendSync("STATE");
+  if (G.vsAi && G.turn === BLUE && !G.gameOver) {
+    G.aiThinking = true; updateUI();
+    setTimeout(aiMove, 650);
+  }
+}
+function hexDist(a, b) {
+  return (Math.abs(a.q-b.q) + Math.abs(a.r-b.r) + Math.abs((-a.q-a.r)-(-b.q-b.r))) / 2;
+}
+function evaluateBlue() {
+  const goals = campHoles(goalCamp(BLUE), G.pieceCount === 17);
+  let score = 0, maxDist = 0;
+  for (const [k, c] of G.pieces) {
+    if (c !== BLUE) continue;
+    const [q, r] = k.split(",").map(Number);
+    const p = {q, r};
+    const d = Math.min(...goals.map(g => hexDist(p, g)));
+    score -= d * 10;
+    maxDist = Math.max(maxDist, d);
+    if (goals.some(g => g.q === q && g.r === r)) score += 45;
+    if (inCamp(startCamp(BLUE), p)) score -= 25;
+  }
+  return score - maxDist * 28;
+}
+function aiMove() {
+  if (G.paused) { setTimeout(aiMove, 400); return; }
+  if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
+  G.history.push(encode());
+  let bestFrom = null, bestTo = null, bestScore = -1e18;
+  const blues = [...G.pieces.entries()].filter(([, c]) => c === BLUE)
+    .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; })
+    .sort(() => Math.random() - 0.5);
+  for (const from of blues) {
+    for (const tk of legalDestinations(BLUE, from)) {
+      const [q, r] = tk.split(",").map(Number);
+      G.pieces.delete(key(from));
+      G.pieces.set(tk, BLUE);
+      let sc = evaluateBlue() + Math.random() * 2;
+      if (hasWon(BLUE)) sc += 100000;
+      G.pieces.delete(tk);
+      G.pieces.set(key(from), BLUE);
+      if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = {q, r}; }
+    }
+  }
+  G.aiThinking = false;
+  if (!bestFrom) {
+    toast(tr("AI가 움직일 곳이 없어 차례를 넘겨요", "AI has no move and passes"));
+    G.moveCount++; G.turn = RED; G.timerTurnKey = "";
+    refreshTurnTimer(); updateUI();
+    return;
+  }
+  G.pieces.delete(key(bestFrom));
+  G.pieces.set(key(bestTo), BLUE);
+  G.lastFrom = bestFrom; G.lastTo = bestTo;
+  if (hasWon(BLUE)) {
+    G.gameOver = true;
+    G.winnerMessage = tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!");
+    updateUI(); showGameOver();
+    return;
+  }
+  G.moveCount++; G.turn = RED; G.timerTurnKey = "";
+  refreshTurnTimer(); updateUI();
+}
+
+// ---------- Pause / timer ----------
+function togglePause() { if (G.paused) resumeGame(); else pauseGame(); }
+function pauseGame() {
+  if (G.paused || G.gameOver) return;
+  G.paused = true;
+  G.pauseStartedAt = Date.now();
+  G.pauseRemaining = G.turnDeadlineAt ? Math.max(0, G.turnDeadlineAt - Date.now()) : 0;
+  updateUI();
+}
+function resumeGame() {
+  if (!G.paused) return;
+  G.paused = false;
+  if (!G.started) {
+    G.started = true;
+    G.gameStartedAt = Date.now();
+    G.timerTurnKey = "";
+    refreshTurnTimer();
+  } else {
+    G.gameStartedAt += Date.now() - G.pauseStartedAt;
+    if (G.timeLimitSec > 0 && G.pauseRemaining > 0) {
+      G.turnDeadlineAt = Date.now() + G.pauseRemaining;
+    }
+  }
+  updateUI();
+}
+function refreshTurnTimer() {
+  if (G.paused || G.timeLimitSec <= 0 || G.gameOver) {
+    if (!G.paused) G.turnDeadlineAt = 0;
+    return;
+  }
+  const k = G.turn + "/" + G.moveCount + "/" + (G.online ? G.roomCode : "");
+  if (k !== G.timerTurnKey) {
+    G.timerTurnKey = k;
+    G.turnDeadlineAt = Date.now() + G.timeLimitSec * 1000;
+  }
+}
+setInterval(() => {
+  if (G.paused || G.timeLimitSec <= 0 || G.gameOver) return;
+  refreshTurnTimer();
+  if (G.turnDeadlineAt && Date.now() >= G.turnDeadlineAt) onTurnTimeout();
+  else updateBanner();
+}, 200);
+function onTurnTimeout() {
+  if (G.gameOver || G.aiThinking) return;
+  if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
+  if (G.vsAi && G.turn === BLUE) return;
+  toast(tr("시간이 다 돼서 차례가 넘어갑니다", "Time up — turn passes"));
+  G.history.push(encode());
+  G.selected = null; G.legal = new Set();
+  endTurn();
+}
+function elapsedText() {
+  const sec = Math.max(0, Math.floor((Date.now() - G.gameStartedAt) / 1000));
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+
+// ---------- Online (MQTT over WebSocket) ----------
+function setMode(vsAi, swap, count) {
+  G.vsAi = vsAi; G.swapHomes = swap; G.pieceCount = count;
+  stopOnline();
+  if (!G.started) G.started = true;
+  newGame();
+}
+function boardRotated() { return G.online && G.swapHomes && G.myColor === BLUE; }
+function startOnline(host) {
+  stopOnline();
+  G.online = true; G.isHost = host;
+  G.myColor = host ? RED : BLUE;
+  G.vsAi = false; G.waitingOpponent = true;
+  if (!G.started) G.started = true;
+  G.applyingRemote = true;
+  newGame();
+  G.applyingRemote = false;
+  G.mqtt = new MqttWs(G.roomCode, G.myId);
+  G.mqtt.onMessage = onOnlineMessage;
+  G.mqtt.onConnected = () => {
+    toast(tr("온라인 방에 연결됐어요", "Connected to the room"));
+    if (!G.isHost) G.mqtt.publish(G.myId + "~HELLO");
+    else if (!G.waitingOpponent) sendSync("STATE");
+  };
+  G.mqtt.start();
+  updateUI();
+}
+function stopOnline() {
+  G.online = false; G.waitingOpponent = false;
+  if (G.mqtt) { G.mqtt.close(); G.mqtt = null; }
+}
+function sendSync(type) {
+  if (!G.mqtt) return;
+  const lf = G.lastFrom ? G.lastFrom.q + "," + G.lastFrom.r : "";
+  const lt = G.lastTo ? G.lastTo.q + "," + G.lastTo.r : "";
+  G.mqtt.publish([G.myId, type, G.swapHomes ? 1 : 0, G.pieceCount,
+                  encode(), lf, lt, G.gameOver ? 1 : 0].join("~"));
+}
+function parsePt(s) {
+  if (!s) return null;
+  const a = s.split(",");
+  return a.length === 2 ? {q: parseInt(a[0], 10), r: parseInt(a[1], 10)} : null;
+}
+function onOnlineMessage(msg) {
+  const f = msg.split("~");
+  if (f.length < 2 || f[0] === G.myId) return;
+  if (f[1] === "HELLO") {
+    if (G.isHost) {
+      G.waitingOpponent = false;
+      sendSync("CONFIG");
+      toast(tr("상대가 참가했어요", "Opponent joined"));
+      updateUI();
+    }
+    return;
+  }
+  if (f.length < 8) return;
+  G.applyingRemote = true;
+  G.swapHomes = f[2] === "1";
+  G.pieceCount = parseInt(f[3], 10) || 15;
+  decode(f[4]);
+  G.lastFrom = parsePt(f[5]);
+  G.lastTo = parsePt(f[6]);
+  G.gameOver = f[7] === "1";
+  G.vsAi = false;
+  G.waitingOpponent = false;
+  G.applyingRemote = false;
+  updateUI();
+}
+
+class MqttWs {
+  constructor(roomCode, myId) {
+    this.topic = "yeongwoo-diamond-game/" + roomCode;
+    this.myId = myId;
+    this.closed = false;
+    this.connected = false;
+    this.buffer = new Uint8Array(0);
+    this.onMessage = null;
+    this.onConnected = null;
+  }
+  start() {
+    this.closed = false;
+    this.connect(["wss://broker.hivemq.com:8884/mqtt",
+                  "wss://broker.emqx.io:8084/mqtt",
+                  "wss://test.mosquitto.org:8081/mqtt"], 0);
+  }
+  connect(urls, idx) {
+    if (this.closed) return;
+    if (idx >= urls.length) {
+      setTimeout(() => this.connect(urls, 0), 5000);
+      return;
+    }
+    let ws;
+    try { ws = new WebSocket(urls[idx], "mqtt"); }
+    catch (e) { this.connect(urls, idx + 1); return; }
+    this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => { this.sendConnect(); };
+    ws.onmessage = ev => {
+      const data = new Uint8Array(ev.data);
+      const merged = new Uint8Array(this.buffer.length + data.length);
+      merged.set(this.buffer); merged.set(data, this.buffer.length);
+      this.buffer = merged;
+      this.parseBuffer();
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    ws.onclose = () => {
+      this.connected = false;
+      if (this.pingTimer) clearInterval(this.pingTimer);
+      if (!this.closed) this.connect(urls, idx + 1);
+    };
+  }
+  mqttString(s) {
+    const bytes = new TextEncoder().encode(s);
+    const out = new Uint8Array(2 + bytes.length);
+    out[0] = (bytes.length >> 8) & 0xff;
+    out[1] = bytes.length & 0xff;
+    out.set(bytes, 2);
+    return out;
+  }
+  packet(type, body) {
+    const head = [type];
+    let len = body.length;
+    do {
+      let digit = len % 128;
+      len = Math.floor(len / 128);
+      if (len > 0) digit |= 0x80;
+      head.push(digit);
+    } while (len > 0);
+    const out = new Uint8Array(head.length + body.length);
+    out.set(head); out.set(body, head.length);
+    return out;
+  }
+  send(data) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(data);
+  }
+  sendConnect() {
+    const proto = this.mqttString("MQTT");
+    const cid = this.mqttString("diamond-" + this.myId);
+    const body = new Uint8Array(proto.length + 4 + cid.length);
+    body.set(proto);
+    body.set([4, 2, 0, 60], proto.length);
+    body.set(cid, proto.length + 4);
+    this.send(this.packet(0x10, body));
+  }
+  sendSubscribe() {
+    const t = this.mqttString(this.topic);
+    const body = new Uint8Array(2 + t.length + 1);
+    body.set([0, 1]);
+    body.set(t, 2);
+    body[2 + t.length] = 0;
+    this.send(this.packet(0x82, body));
+  }
+  publish(msg) {
+    if (!this.connected) return;
+    const t = this.mqttString(this.topic);
+    const payload = new TextEncoder().encode(msg);
+    const body = new Uint8Array(t.length + payload.length);
+    body.set(t); body.set(payload, t.length);
+    this.send(this.packet(0x30, body));
+  }
+  close() {
+    this.closed = true;
+    this.connected = false;
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    if (this.ws) { try { this.ws.close(); } catch (e) {} }
+  }
+  parseBuffer() {
+    while (this.buffer.length >= 2) {
+      let multiplier = 1, remaining = 0, idx = 1, digit = 0;
+      do {
+        if (idx >= this.buffer.length) return;
+        digit = this.buffer[idx];
+        remaining += (digit & 0x7f) * multiplier;
+        multiplier *= 128;
+        idx++;
+      } while ((digit & 0x80) !== 0);
+      if (this.buffer.length < idx + remaining) return;
+      const type = this.buffer[0];
+      const body = this.buffer.slice(idx, idx + remaining);
+      this.buffer = this.buffer.slice(idx + remaining);
+      this.handle(type, body);
+    }
+  }
+  handle(type, body) {
+    if (type === 0x20) {
+      this.sendSubscribe();
+      this.connected = true;
+      this.pingTimer = setInterval(() => {
+        if (this.connected) this.send(this.packet(0xc0, new Uint8Array(0)));
+      }, 30000);
+      if (this.onConnected) this.onConnected();
+    } else if ((type & 0xf0) === 0x30 && body.length > 2) {
+      const tlen = (body[0] << 8) | body[1];
+      if (body.length > 2 + tlen) {
+        const msg = new TextDecoder().decode(body.slice(2 + tlen));
+        if (this.onMessage) this.onMessage(msg);
+      }
+    }
+  }
+}
+
+// ---------- Drawing ----------
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+let zoom = 1, panX = 0, panY = 0;
+const campTriangles = [
+  [{q:4,r:-8},{q:0,r:-4},{q:4,r:-4}],
+  [{q:8,r:-4},{q:4,r:-4},{q:4,r:0}],
+  [{q:4,r:4},{q:4,r:0},{q:0,r:4}],
+  [{q:-4,r:8},{q:0,r:4},{q:-4,r:4}],
+  [{q:-8,r:4},{q:-4,r:4},{q:-4,r:0}],
+  [{q:-4,r:-4},{q:-4,r:0},{q:0,r:-4}]
+];
+const campNames = ["Ytop","Bur","Rlr","Ybot","Bll","Rul"];
+const campColors = ["#ffc400","#1e5cff","#e63946","#ffc400","#1e5cff","#e63946"];
+
+function boardGeom() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  return {w, h, spacing: Math.min(w, h) / 17, cx: w / 2, cy: h / 2};
+}
+function ptXY(p, g) {
+  return {x: g.cx + g.spacing * (p.q + p.r * 0.5),
+          y: g.cy + g.spacing * p.r * 0.8660254};
+}
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+  draw();
+}
+window.addEventListener("resize", resize);
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const g = boardGeom();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, g.w, g.h);
+  ctx.translate(g.cx + panX, g.cy + panY);
+  ctx.scale(zoom, zoom);
+  if (boardRotated()) ctx.rotate(Math.PI);
+  ctx.translate(-g.cx, -g.cy);
+  const sp = g.spacing;
+
+  // Hexagon backing
+  const R = sp * 7.62;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (60 * i - 90) * Math.PI / 180;
+    const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; ctx.stroke();
+
+  // White centre
+  const centre = [{q:0,r:-4},{q:4,r:-4},{q:4,r:0},{q:0,r:4},{q:-4,r:4},{q:-4,r:0}];
+  ctx.beginPath();
+  centre.forEach((p, i) => {
+    const pt = ptXY(p, g);
+    if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = "#fffdf7"; ctx.fill();
+
+  // Camps
+  campTriangles.forEach((tri, i) => {
+    ctx.beginPath();
+    tri.forEach((p, j) => {
+      let pt = ptXY(p, g);
+      if (j === 0) {
+        const dx = pt.x - g.cx, dy = pt.y - g.cy, len = Math.hypot(dx, dy);
+        pt = {x: pt.x + dx / len * sp * 0.55, y: pt.y + dy / len * sp * 0.55};
+        ctx.moveTo(pt.x, pt.y);
+      } else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = campColors[i]; ctx.fill();
+    ctx.strokeStyle = campColors[i];
+    ctx.lineWidth = sp * 0.36; ctx.lineJoin = "miter"; ctx.stroke();
+  });
+
+  // Lines
+  ctx.beginPath();
+  for (const p of holes) {
+    for (const [dq, dr] of [[1,0],[0,1],[1,-1]]) {
+      const n = {q: p.q + dq, r: p.r + dr};
+      if (holeSet.has(key(n))) {
+        const a = ptXY(p, g), b = ptXY(n, g);
+        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      }
+    }
+  }
+  ctx.strokeStyle = "rgba(0,0,0,.28)";
+  ctx.lineWidth = Math.max(1, sp * 0.045);
+  ctx.stroke();
+
+  // Holes
+  for (const p of holes) {
+    const pt = ptXY(p, g);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, sp * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = "#695c4a"; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, sp * 0.11, 0, Math.PI * 2);
+    ctx.fillStyle = "#453d30"; ctx.fill();
+  }
+
+  // Last move
+  for (const [p, rad] of [[G.lastFrom, sp * 0.30], [G.lastTo, sp * 0.46]]) {
+    if (!p) continue;
+    const pt = ptXY(p, g);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(128,128,128,.65)";
+    ctx.lineWidth = sp * 0.07; ctx.stroke();
+  }
+
+  // Hints
+  if (G.showHints) {
+    for (const k of G.legal) {
+      const [q, r] = k.split(",").map(Number);
+      const pt = ptXY({q, r}, g);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, sp * 0.20, 0, Math.PI * 2);
+      ctx.fillStyle = "#22a159"; ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, sp * 0.38, 0, Math.PI * 2);
+      ctx.strokeStyle = "#22a159"; ctx.lineWidth = sp * 0.07; ctx.stroke();
+    }
+  }
+
+  // Invalid mark
+  if (G.invalidMark && Date.now() < G.invalidUntil) {
+    const pt = ptXY(G.invalidMark, g);
+    const rad = sp * 0.42;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(220,40,30,.22)"; ctx.fill();
+    ctx.strokeStyle = "#dc281e"; ctx.lineWidth = sp * 0.11; ctx.stroke();
+    const d = rad * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(pt.x - d, pt.y - d); ctx.lineTo(pt.x + d, pt.y + d);
+    ctx.moveTo(pt.x - d, pt.y + d); ctx.lineTo(pt.x + d, pt.y - d);
+    ctx.lineCap = "round"; ctx.stroke(); ctx.lineCap = "butt";
+  }
+
+  // Pieces
+  for (const [k, color] of G.pieces) {
+    const [q, r] = k.split(",").map(Number);
+    const pt = ptXY({q, r}, g);
+    const rad = sp * 0.40;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y + sp * 0.07, rad, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+    ctx.fillStyle = color === RED ? "#d93b2b" : "#2457c7"; ctx.fill();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(pt.x - rad * 0.32, pt.y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
+    if (G.selected && G.selected.q === q && G.selected.r === r) {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, rad + sp * 0.14, 0, Math.PI * 2);
+      ctx.strokeStyle = "#14ab4f"; ctx.lineWidth = sp * 0.12; ctx.stroke();
+    }
+  }
+
+  drawBadges(g);
+}
+
+function drawBadges(g) {
+  const sp = g.spacing;
+  campNames.forEach((name, i) => {
+    const tip = ptXY(campTriangles[i][0], g);
+    const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy);
+    const bx = tip.x + dx / len * sp * 1.02;
+    const by = tip.y + dy / len * sp * 1.02;
+    const isTurnStart = !G.gameOver && name === startCamp(G.turn);
+    const isTurnGoal = !G.gameOver && name === goalCamp(G.turn);
+    const rad = sp * (isTurnStart ? 0.62 : 0.46);
+    if (isTurnStart) {
+      ctx.beginPath();
+      ctx.arc(bx, by, rad + sp * 0.24, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,140,0,.75)"; ctx.lineWidth = sp * 0.09; ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = campColors[i];
+    ctx.lineWidth = sp * (isTurnStart ? 0.11 : 0.07); ctx.stroke();
+
+    let icon;
+    if (isTurnStart) {
+      if (G.vsAi && G.turn === BLUE) icon = "🤖";
+      else if (G.online && G.turn !== G.myColor) icon = "⏳";
+      else icon = "👤";
+    } else if (G.swapHomes && (name === "Ytop" || name === "Ybot")) icon = "🏠";
+    else if (G.vsAi && name === startCamp(BLUE)) icon = "🤖";
+    else icon = "◆";
+
+    ctx.save();
+    if (boardRotated()) {
+      ctx.translate(bx, by); ctx.rotate(Math.PI); ctx.translate(-bx, -by);
+    }
+    ctx.font = (rad * 1.15) + "px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = icon === "◆" ? campColors[i] : "#000000";
+    ctx.fillText(icon, bx, by + 1);
+    if (isTurnGoal) {
+      ctx.font = (rad * 0.95) + "px sans-serif";
+      ctx.fillText("⚑", bx + rad * 0.78, by - rad * 0.72);
+    }
+    if (isTurnStart) {
+      ctx.font = (rad * 0.8) + "px sans-serif";
+      ctx.fillStyle = "#ff8c00";
+      ctx.fillText("▼", bx, by - rad - sp * 0.34);
+    }
+    ctx.restore();
+  });
+}
+
+// ---------- Touch ----------
+let touchStart = null, pinchDist = 0, pinchZoom = 1, lastTapAt = 0;
+canvas.addEventListener("touchstart", e => {
+  if (e.touches.length === 2) {
+    pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
+                           e.touches[0].clientY - e.touches[1].clientY);
+    pinchZoom = zoom;
+    touchStart = null;
+  } else if (e.touches.length === 1) {
+    touchStart = {x: e.touches[0].clientX, y: e.touches[0].clientY, panX, panY};
+  }
+  e.preventDefault();
+}, {passive: false});
+canvas.addEventListener("touchmove", e => {
+  if (e.touches.length === 2 && pinchDist > 0) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
+                         e.touches[0].clientY - e.touches[1].clientY);
+    zoom = Math.min(3.5, Math.max(1, pinchZoom * d / pinchDist));
+    if (zoom <= 1.01) { panX = 0; panY = 0; }
+    draw();
+  } else if (e.touches.length === 1 && touchStart && zoom > 1.01) {
+    panX = touchStart.panX + (e.touches[0].clientX - touchStart.x);
+    panY = touchStart.panY + (e.touches[0].clientY - touchStart.y);
+    draw();
+  }
+  e.preventDefault();
+}, {passive: false});
+canvas.addEventListener("touchend", e => {
+  if (touchStart && e.changedTouches.length === 1) {
+    const t = e.changedTouches[0];
+    if (Math.hypot(t.clientX - touchStart.x, t.clientY - touchStart.y) < 12) {
+      const now = Date.now();
+      if (now - lastTapAt < 320) {
+        if (zoom > 1.01) { zoom = 1; panX = 0; panY = 0; }
+        else zoom = 2.2;
+        draw();
+        lastTapAt = 0;
+      } else {
+        lastTapAt = now;
+        const rect = canvas.getBoundingClientRect();
+        tapAt(t.clientX - rect.left, t.clientY - rect.top);
+      }
+    }
+  }
+  touchStart = null;
+  e.preventDefault();
+}, {passive: false});
+canvas.addEventListener("click", e => {
+  const rect = canvas.getBoundingClientRect();
+  tapAt(e.clientX - rect.left, e.clientY - rect.top);
+});
+function tapAt(x, y) {
+  const g = boardGeom();
+  let bx = g.cx + (x - g.cx - panX) / zoom;
+  let by = g.cy + (y - g.cy - panY) / zoom;
+  if (boardRotated()) { bx = 2 * g.cx - bx; by = 2 * g.cy - by; }
+  let best = null, bestDist = g.spacing * 0.62;
+  for (const p of holes) {
+    const pt = ptXY(p, g);
+    const d = Math.hypot(bx - pt.x, by - pt.y);
+    if (d < bestDist) { bestDist = d; best = p; }
+  }
+  if (best) onTap(best);
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.style.opacity = "1";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 2200);
+}
+function modeLong() {
+  const base = G.online ? tr("온라인 대전", "Online Match")
+    : (G.vsAi ? tr("AI 대전", "AI") : tr("2인 대전", "2 Players"));
+  const kind = G.swapHomes ? tr(" · 노란색 집 바꾸기", " · Yellow Swap")
+                           : tr(" · 같은 색 반대편", " · Same Colour");
+  return base + kind + tr(" · 말 ", " · ") + G.pieceCount + tr("개", " pieces");
+}
+function updateBanner() {
+  const banner = $("banner");
+  let title, colors;
+  if (G.gameOver) {
+    title = "🏆  " + G.winnerMessage;
+    colors = ["#d4a121", "#a1700f"];
+  } else if (G.paused) {
+    title = G.started ? tr("⏸  잠시 멈춤", "⏸  Paused")
+                      : tr("▶  시작하려면 ▶ 버튼을 누르세요", "▶  Press ▶ to start");
+    colors = ["#827666", "#61584a"];
+  } else if (G.online && G.waitingOpponent) {
+    title = tr("🌐  상대를 기다리는 중이에요", "🌐  Waiting for opponent");
+    colors = ["#786e63", "#57504a"];
+  } else if (G.turn === RED) {
+    colors = ["#e85442", "#b3261c"];
+    title = G.online
+      ? (G.turn === G.myColor ? "🔴  " + tr("내 차례예요!", "Your turn!")
+                              : "⚪  " + tr("상대 차례예요", "Opponent's turn"))
+      : "🔴  " + tr("빨간 말 차례예요", "Red's turn");
+  } else {
+    colors = ["#4275e8", "#1f47b3"];
+    if (G.vsAi) title = "🤖  " + tr("파란 말(AI)이 생각 중이에요", "Blue (AI) is thinking…");
+    else if (G.online) title = G.turn === G.myColor
+      ? "🔵  " + tr("내 차례예요!", "Your turn!")
+      : "⚪  " + tr("상대 차례예요", "Opponent's turn");
+    else title = "🔵  " + tr("파란 말 차례예요", "Blue's turn");
+  }
+  banner.style.background = "linear-gradient(" + colors[0] + "," + colors[1] + ")";
+  $("bannerTitle").textContent = title;
+  let sub;
+  if (G.gameOver) {
+    sub = modeLong() + "  ·  " + tr("총 ", "") + (G.moveCount + 1) + tr("번 이동", " moves")
+        + "  ·  ⏱ " + tr("경과 ", "") + elapsedText();
+  } else {
+    sub = modeLong() + "  ·  " + tr("", "Move ") + (G.moveCount + 1) + tr("번째 이동", "");
+    if (G.online) {
+      sub = tr("방 ", "Room ") + G.roomCode + " · " + tr("나는 ", "You are ")
+          + (G.myColor === RED ? tr("빨간 말", "Red") : tr("파란 말", "Blue")) + "  ·  " + sub;
+    }
+    if (G.timeLimitSec > 0 && G.turnDeadlineAt && !G.paused) {
+      const remain = Math.max(0, Math.ceil((G.turnDeadlineAt - Date.now()) / 1000));
+      sub += "  ·  ⏱ " + remain + tr("초", "s");
+    }
+  }
+  $("bannerSub").textContent = sub;
+}
+function updateUI() {
+  $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
+  $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
+  $("langBtn").textContent = G.english ? "한국어" : "Eng";
+  $("pauseBtn").textContent = G.paused ? "▶" : "⏸";
+  $("modeBtn").textContent = G.online ? tr("🌐 온라인", "🌐 Online")
+    : (G.vsAi ? "🤖 AI" : tr("👥 2인", "👥 2P")) + (G.swapHomes ? " 🟡" : " ◆") + G.pieceCount;
+  $("newBtn").textContent = tr("↻  새 게임", "↻  New Game");
+  $("undoBtn").textContent = tr("↩  무르기", "↩  Undo");
+  $("zoomBtn").textContent = tr("🔍  확대 초기화", "🔍  Zoom Reset");
+  $("screenBtn").textContent = G.keepScreenOn
+    ? tr("☀  화면 유지 켬", "☀  Screen On") : tr("☾  화면 유지 끔", "☾  Screen Off");
+  $("helpBtn").textContent = tr("?  게임 방법", "?  Rules");
+  updateBanner();
+  draw();
+}
+
+// Wake lock
+let wakeLock = null;
+async function applyWakeLock() {
+  try {
+    if (G.keepScreenOn && "wakeLock" in navigator) {
+      wakeLock = await navigator.wakeLock.request("screen");
+    } else if (wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch (e) { /* not supported */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") applyWakeLock();
+});
+
+// ---------- Sheets ----------
+function openSheet(html) {
+  $("sheet").innerHTML = html;
+  $("overlay").classList.add("open");
+}
+function closeSheet() { $("overlay").classList.remove("open"); }
+$("overlay").addEventListener("click", e => {
+  if (e.target === $("overlay")) closeSheet();
+});
+function cardHtml(icon, title, sub, sel, onclick) {
+  return '<button class="card' + (sel ? " sel" : "") + '" onclick="' + onclick + '">'
+    + '<span class="icon">' + icon + '</span>'
+    + '<span><span class="t">' + title + '</span><div class="s">' + sub + '</div></span>'
+    + (sel ? '<span class="check">✓</span>' : "")
+    + '</button>';
+}
+function currentModeIndex() {
+  if (G.online) return 0;
+  if (G.vsAi && !G.swapHomes) return 1;
+  if (G.vsAi && G.pieceCount === 15) return 2;
+  if (G.vsAi) return 3;
+  if (!G.swapHomes) return 4;
+  if (G.pieceCount === 15) return 5;
+  return 6;
+}
+function showMode() {
+  const cur = currentModeIndex();
+  openSheet("<h2>" + tr("대전 방식 선택", "Choose Match Type") + "</h2>"
+    + cardHtml("🌐", tr("온라인 2인 대전", "Online 2 Players"),
+        tr("다른 휴대폰의 상대와 방 번호로 대전", "Play on two phones with a room code"),
+        cur === 0, "showOnline()")
+    + cardHtml("🤖", tr("AI 대전 · 같은 색 반대편", "vs AI · Same Colour Across"),
+        tr("🔴 빨강 ↔ 🔴 빨강 · 말 15개", "🔴 Red ↔ 🔴 Red · 15 pieces"),
+        cur === 1, "pickMode(true,false,15)")
+    + cardHtml("🤖", tr("AI 대전 · 노란색 집 바꾸기", "vs AI · Yellow Home Swap"),
+        tr("🟡 위아래 노란 진영 교환 · 말 15개", "🟡 Swap top/bottom yellow camps · 15 pieces"),
+        cur === 2, "pickMode(true,true,15)")
+    + cardHtml("🤖", tr("AI 대전 · 노란색 집 바꾸기", "vs AI · Yellow Home Swap"),
+        tr("🟡 위아래 노란 진영 교환 · 말 17개", "🟡 Swap top/bottom yellow camps · 17 pieces"),
+        cur === 3, "pickMode(true,true,17)")
+    + cardHtml("👥", tr("2인 대전 · 같은 색 반대편", "2 Players · Same Colour Across"),
+        tr("🔴 빨강 ↔ 🔵 파랑 · 말 15개 · 한 휴대폰", "🔴 Red ↔ 🔵 Blue · 15 pieces · one phone"),
+        cur === 4, "pickMode(false,false,15)")
+    + cardHtml("👥", tr("2인 대전 · 노란색 집 바꾸기", "2 Players · Yellow Home Swap"),
+        tr("🟡 위아래 노란 진영 교환 · 말 15개 · 한 휴대폰", "🟡 Swap yellow camps · 15 pieces · one phone"),
+        cur === 5, "pickMode(false,true,15)")
+    + cardHtml("👥", tr("2인 대전 · 노란색 집 바꾸기", "2 Players · Yellow Home Swap"),
+        tr("🟡 위아래 노란 진영 교환 · 말 17개 · 한 휴대폰", "🟡 Swap yellow camps · 17 pieces · one phone"),
+        cur === 6, "pickMode(false,true,17)"));
+}
+function pickMode(vsAi, swap, count) {
+  closeSheet();
+  setMode(vsAi, swap, count);
+}
+function showOnline() {
+  openSheet("<h2>" + tr("온라인 2인 대전", "Online 2 Players") + "</h2>"
+    + cardHtml("🏠", tr("방 만들기", "Create Room"),
+        tr("내가 🔴 빨간 말 · 방 번호를 상대에게 알려주세요", "You are 🔴 Red · share the room code"),
+        false, "createRoom()")
+    + '<div class="secttl">' + tr("🚪 방 번호로 참가하기 (내가 🔵 파란 말)",
+                                   "🚪 Join with Room Code (You are 🔵 Blue)") + "</div>"
+    + '<div class="joinrow"><input type="number" id="roomInput" inputmode="numeric" placeholder="'
+    + tr("방 번호 6자리", "6-digit room code") + '">'
+    + '<button onclick="joinRoom()">' + tr("참가", "Join") + "</button></div>"
+    + '<div class="note">' + tr("방을 만들 때는 먼저 대전 방식에서 원하는 방식을 한 번 선택한 뒤 온라인을 고르면 그 방식으로 시작합니다.",
+                                 "Tip: pick a match type first, then choose Online to host with that type.") + "</div>");
+}
+function createRoom() {
+  G.roomCode = String(Math.floor(100000 + Math.random() * 900000));
+  closeSheet();
+  startOnline(true);
+  openSheet("<h2>" + tr("방을 만들었어요", "Room Created") + "</h2>"
+    + '<div style="text-align:center;font-size:17px;line-height:1.6">'
+    + tr("방 번호: ", "Room code: ") + "<b style='font-size:26px'>" + G.roomCode + "</b><br>"
+    + tr("상대 휴대폰에서 이 번호로 참가해 달라고 하세요.",
+         "Ask your opponent to join with this code.")
+    + '</div><div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + tr("확인", "OK") + "</button></div>");
+}
+function joinRoom() {
+  const code = ($("roomInput").value || "").trim();
+  if (code.length < 4) {
+    toast(tr("방 번호를 입력해 주세요", "Enter the room code"));
+    return;
+  }
+  G.roomCode = code;
+  closeSheet();
+  startOnline(false);
+}
+function showSettings() {
+  const limits = [0, 10, 15, 20, 25, 30];
+  openSheet("<h2>" + tr("설정", "Settings") + "</h2>"
+    + '<div class="secttl">' + tr("⏱ 공격 제한시간", "⏱ Move Time Limit") + "</div>"
+    + '<div class="chiprow">'
+    + limits.map(l => '<button class="' + (G.timeLimitSec === l ? "sel" : "")
+        + '" onclick="setTimeLimit(' + l + ')">'
+        + (l === 0 ? tr("없음", "Off") : l + tr("초", "s")) + "</button>").join("")
+    + "</div>"
+    + '<div class="secttl">' + tr("💡 갈 수 있는 길 힌트", "💡 Move Hints") + "</div>"
+    + '<div class="chiprow">'
+    + '<button class="' + (G.showHints ? "sel" : "") + '" onclick="setHints(true)">'
+    + tr("보이기", "Show") + "</button>"
+    + '<button class="' + (!G.showHints ? "sel" : "") + '" onclick="setHints(false)">'
+    + tr("숨기기", "Hide") + "</button>"
+    + "</div>"
+    + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + tr("확인", "OK") + "</button></div>");
+}
+function setTimeLimit(l) {
+  G.timeLimitSec = l;
+  localStorage.setItem("timeLimitSec", String(l));
+  G.timerTurnKey = "";
+  refreshTurnTimer();
+  showSettings();
+  updateUI();
+}
+function setHints(v) {
+  G.showHints = v;
+  localStorage.setItem("showHints", v ? "1" : "0");
+  showSettings();
+  draw();
+}
+function confirmNewGame() {
+  openSheet("<h2>" + tr("새 게임", "New Game") + "</h2>"
+    + '<div style="text-align:center;font-size:16px">'
+    + tr("지금 게임을 끝내고 새로 시작할까요?", "End this game and start a new one?")
+    + '</div><div class="dlgbtns">'
+    + '<button onclick="closeSheet()">' + tr("계속하기", "Keep Playing") + "</button>"
+    + '<button class="primary" onclick="closeSheet();newGame()">'
+    + tr("새로 시작", "Start New") + "</button></div>");
+}
+function showGameOver() {
+  openSheet("<h2>" + tr("게임 종료", "Game Over") + "</h2>"
+    + '<div style="text-align:center;font-size:17px;line-height:1.6">🏆 '
+    + G.winnerMessage + "<br>"
+    + tr("총 ", "") + (G.moveCount + 1) + tr("번 이동했어요.", " moves in total.") + "<br>"
+    + tr("경과 시간: ", "Elapsed time: ") + elapsedText()
+    + '</div><div class="dlgbtns">'
+    + '<button onclick="closeSheet()">' + tr("닫기", "Close") + "</button>"
+    + '<button class="primary" onclick="closeSheet();newGame()">'
+    + tr("새 게임", "New Game") + "</button></div>");
+}
+function showHelp() {
+  const text = G.english ? `Move all your pieces into the opposite triangle to win. The 17-piece rule applies only to the yellow home swap: each side starts with the 15 camp pieces plus one extra at each end of the front row of five, and the goal includes those same extra holes. An extra hole sits one row inside the neighbouring camp; you may enter and leave only through the front row, but chained jumps may pass through the inside as long as the final destination is the front row.
+
+• Tap a piece to see where it can go, marked in green.
+• Step into an empty hole, or jump over a neighbouring piece.
+• Every destination reachable by chained jumps is shown; tap one to move there.
+• Pinch to zoom, drag to pan while zoomed, or double-tap to zoom and reset.
+• Jumped pieces are not captured.
+• In another colour's camp you may only finish on its first row.
+
+The round badges around the board mark each camp. The side to move glows, and the goal camp shows a flag.`
+  : `말을 목표 삼각형으로 모두 옮기면 이깁니다. 말 17개 규칙은 노란색 위아래 집 바꾸기에만 적용됩니다. 진영 15개에 앞줄 5개의 양옆으로 1개씩 더 놓아 시작하고, 목표 쪽도 같은 자리까지 채워야 합니다. 추가된 말의 자리는 다른 색 첫 줄보다 한 칸 안쪽이며, 그 자리에는 맨 앞줄을 통해서만 들어가고 나갈 수 있지만, 다른 말을 여러 번 뛰어넘어 지나가는 것은 가능하며 최종 도착지가 맨 앞줄이면 됩니다.
+
+• 말을 누르면 갈 수 있는 곳이 초록색으로 표시돼요.
+• 빈칸으로 한 칸 이동하거나, 옆 말을 뛰어넘을 수 있어요.
+• 여러 번 뛰어넘어 갈 수 있는 곳까지 모두 표시되며, 원하는 곳을 누르면 그곳으로 이동해요.
+• 두 손가락으로 벌리면 확대되고, 확대한 뒤에는 끌어서 화면을 움직일 수 있어요. 두 번 눌러도 확대·초기화가 돼요.
+• 뛰어넘은 말은 사라지지 않아요.
+• 다른 색 진영에는 첫 줄까지만 머물 수 있어요.
+
+판 주위의 동그란 표시는 각 진영을 나타내요. 지금 차례인 쪽은 크게 빛나고, 목표 진영에는 깃발이 표시돼요.`;
+  openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>"
+    + '<div class="helptext">' + text + "</div>"
+    + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + tr("확인", "OK") + "</button></div>");
+}
+
+// ---------- Buttons ----------
+$("settingsBtn").addEventListener("click", showSettings);
+$("pauseBtn").addEventListener("click", togglePause);
+$("langBtn").addEventListener("click", () => {
+  G.english = !G.english;
+  localStorage.setItem("english", G.english ? "1" : "0");
+  updateUI();
+});
+$("modeBtn").addEventListener("click", showMode);
+$("newBtn").addEventListener("click", confirmNewGame);
+$("undoBtn").addEventListener("click", undo);
+$("zoomBtn").addEventListener("click", () => { zoom = 1; panX = 0; panY = 0; draw(); });
+$("screenBtn").addEventListener("click", () => {
+  G.keepScreenOn = !G.keepScreenOn;
+  applyWakeLock();
+  updateUI();
+});
+$("helpBtn").addEventListener("click", showHelp);
+
+newGame();
+resize();
+applyWakeLock();
+</script>
+</body>
+</html>

@@ -1382,6 +1382,7 @@ $("undoBtn").addEventListener("click", undo);
 $("zoomBtn").addEventListener("click", () => { zoom = 1; panX = 0; panY = 0; draw(); });
 $("screenBtn").addEventListener("click", () => {
   G.keepScreenOn = !G.keepScreenOn;
+  localStorage.setItem("keepScreenOn", G.keepScreenOn ? "1" : "0");
   applyWakeLock();
   updateUI();
 });

@@ -134,6 +134,7 @@ const G = {
   aiLevel: parseInt(localStorage.getItem("aiLevel") || "2", 10),
   orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
   moveSound: localStorage.getItem("moveSound") !== "0",
+  onlineThree: false, guestColors: {}, pendingAssign: "",
   keepScreenOn: true,
   invalidMark: null, invalidUntil: 0,
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
@@ -592,10 +593,20 @@ function setMode(vsAi, swap, count, three) {
   if (!G.started) G.started = true;
   newGame();
 }
-function boardRotated() { return G.online && G.swapHomes && G.myColor === BLUE; }
+function boardRotationDeg() {
+  if (G.online && G.swapHomes && G.myColor === BLUE) return 180;
+  if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online) return 60;
+  return 0;
+}
+function boardRotated() { return boardRotationDeg() !== 0; }
 function startOnline(host) {
   stopOnline();
   G.online = true; G.isHost = host;
+  G.guestColors = {};
+  if (host) {
+    G.onlineThree = G.threePlayer;
+    if (G.onlineThree) { G.swapHomes = false; G.pieceCount = 15; }
+  }
   G.myColor = host ? RED : BLUE;
   G.vsAi = false; G.waitingOpponent = true;
   if (!G.started) G.started = true;
@@ -621,7 +632,9 @@ function sendSync(type) {
   const lf = G.lastFrom ? G.lastFrom.q + "," + G.lastFrom.r : "";
   const lt = G.lastTo ? G.lastTo.q + "," + G.lastTo.r : "";
   G.mqtt.publish([G.myId, type, G.swapHomes ? 1 : 0, G.pieceCount,
-                  encode(), lf, lt, G.gameOver ? 1 : 0].join("~"));
+                  encode(), lf, lt, G.gameOver ? 1 : 0,
+                  G.onlineThree ? 1 : 0, G.pendingAssign,
+                  G.waitingOpponent ? 1 : 0].join("~"));
 }
 function parsePt(s) {
   if (!s) return null;
@@ -633,9 +646,17 @@ function onOnlineMessage(msg) {
   if (f.length < 2 || f[0] === G.myId) return;
   if (f[1] === "HELLO") {
     if (G.isHost) {
-      G.waitingOpponent = false;
+      if (!(f[0] in G.guestColors)) {
+        G.guestColors[f[0]] = Object.keys(G.guestColors).length === 0 ? BLUE : YELLOW;
+      }
+      const needed = G.onlineThree ? 2 : 1;
+      G.waitingOpponent = Object.keys(G.guestColors).length < needed;
+      G.pendingAssign = f[0] + ":" + G.guestColors[f[0]];
       sendSync("CONFIG");
-      toast(tr("상대가 참가했어요", "Opponent joined"));
+      G.pendingAssign = "";
+      toast(G.waitingOpponent
+        ? tr("한 명이 참가했어요. 한 명 더 기다려요", "One joined. Waiting for one more")
+        : tr("상대가 참가했어요", "Opponent joined"));
       updateUI();
     }
     return;
@@ -648,8 +669,13 @@ function onOnlineMessage(msg) {
   G.lastFrom = parsePt(f[5]);
   G.lastTo = parsePt(f[6]);
   G.gameOver = f[7] === "1";
+  if (f.length > 8) { G.onlineThree = f[8] === "1"; G.threePlayer = G.onlineThree; }
+  if (f.length > 9 && f[9].includes(":")) {
+    const a = f[9].split(":");
+    if (a[0] === G.myId) G.myColor = parseInt(a[1], 10);
+  }
   G.vsAi = false;
-  G.waitingOpponent = false;
+  G.waitingOpponent = f.length > 10 && f[10] === "1";
   G.applyingRemote = false;
   updateUI();
 }
@@ -824,7 +850,7 @@ function draw() {
   ctx.clearRect(0, 0, g.w, g.h);
   ctx.translate(g.cx + panX, g.cy + panY);
   ctx.scale(zoom, zoom);
-  if (boardRotated()) ctx.rotate(Math.PI);
+  ctx.rotate(boardRotationDeg() * Math.PI / 180);
   ctx.translate(-g.cx, -g.cy);
   const sp = g.spacing;
 
@@ -989,7 +1015,7 @@ function drawBadges(g) {
 
     ctx.save();
     if (boardRotated()) {
-      ctx.translate(bx, by); ctx.rotate(Math.PI); ctx.translate(-bx, -by);
+      ctx.translate(bx, by); ctx.rotate(-boardRotationDeg() * Math.PI / 180); ctx.translate(-bx, -by);
     }
     ctx.font = (rad * 1.15) + "px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -1063,7 +1089,13 @@ function tapAt(x, y) {
   const g = boardGeom();
   let bx = g.cx + (x - g.cx - panX) / zoom;
   let by = g.cy + (y - g.cy - panY) / zoom;
-  if (boardRotated()) { bx = 2 * g.cx - bx; by = 2 * g.cy - by; }
+  const rotDeg = boardRotationDeg();
+  if (rotDeg !== 0) {
+    const a = -rotDeg * Math.PI / 180;
+    const dx = bx - g.cx, dy = by - g.cy;
+    bx = g.cx + dx * Math.cos(a) - dy * Math.sin(a);
+    by = g.cy + dx * Math.sin(a) + dy * Math.cos(a);
+  }
   let best = null, bestDist = g.spacing * 0.62;
   for (const p of holes) {
     const pt = ptXY(p, g);
@@ -1306,7 +1338,7 @@ function showSettings() {
         + "</button>").join("")
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.3.0", "Version 1.3.0") + "</div>"
+    + tr("버전 1.4.0", "Version 1.4.0") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

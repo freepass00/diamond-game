@@ -1223,15 +1223,15 @@ function cardHtml(icon, title, sub, sel, onclick) {
     + '</button>';
 }
 function currentModeIndex() {
-  if (G.online && G.onlineThree) return 8;
-  if (G.threePlayer && !G.online) return 7;
+  if (G.online && G.onlineThree) return 1;
   if (G.online) return 0;
-  if (G.vsAi && !G.swapHomes) return 1;
-  if (G.vsAi && G.pieceCount === 15) return 2;
-  if (G.vsAi) return 3;
-  if (!G.swapHomes) return 4;
-  if (G.pieceCount === 15) return 5;
-  return 6;
+  if (G.threePlayer) return 8;
+  if (G.vsAi && !G.swapHomes) return 2;
+  if (G.vsAi && G.pieceCount === 15) return 3;
+  if (G.vsAi) return 4;
+  if (!G.swapHomes) return 5;
+  if (G.pieceCount === 15) return 6;
+  return 7;
 }
 function showMode() {
   const cur = currentModeIndex();
@@ -1239,31 +1239,31 @@ function showMode() {
     + cardHtml("🌐", tr("온라인 2인 대전", "Online 2 Players"),
         tr("다른 휴대폰의 상대와 방 번호로 대전", "Play on two phones with a room code"),
         cur === 0, "showOnline()")
+    + cardHtml("🌐", tr("온라인 3인 대전 · 같은 색 반대편", "Online 3 Players · Same Colour Across"),
+        tr("말 15개 · 두 명이 방 번호로 참가", "15 pieces · two guests join with the room code"),
+        cur === 1, "pickOnlineThree()")
     + cardHtml("🤖", tr("AI 대전 · 같은 색 반대편", "vs AI · Same Colour Across"),
         tr("🔴 빨강 ↔ 🔴 빨강 · 말 15개", "🔴 Red ↔ 🔴 Red · 15 pieces"),
-        cur === 1, "pickMode(true,false,15)")
+        cur === 2, "pickMode(true,false,15)")
     + cardHtml("🤖", tr("AI 대전 · 노란색 집 바꾸기", "vs AI · Yellow Home Swap"),
         tr("🟡 위아래 노란 진영 교환 · 말 15개", "🟡 Swap top/bottom yellow camps · 15 pieces"),
-        cur === 2, "pickMode(true,true,15)")
+        cur === 3, "pickMode(true,true,15)")
     + cardHtml("🤖", tr("AI 대전 · 노란색 집 바꾸기", "vs AI · Yellow Home Swap"),
         tr("🟡 위아래 노란 진영 교환 · 말 17개", "🟡 Swap top/bottom yellow camps · 17 pieces"),
-        cur === 3, "pickMode(true,true,17)")
+        cur === 4, "pickMode(true,true,17)")
     + cardHtml("👥", tr("2인 대전 · 같은 색 반대편", "2 Players · Same Colour Across"),
         tr("🔴 빨강 ↔ 🔵 파랑 · 말 15개 · 한 휴대폰", "🔴 Red ↔ 🔵 Blue · 15 pieces · one phone"),
-        cur === 4, "pickMode(false,false,15)")
+        cur === 5, "pickMode(false,false,15)")
     + cardHtml("👥", tr("2인 대전 · 노란색 집 바꾸기", "2 Players · Yellow Home Swap"),
         tr("🟡 위아래 노란 진영 교환 · 말 15개 · 한 휴대폰", "🟡 Swap yellow camps · 15 pieces · one phone"),
-        cur === 5, "pickMode(false,true,15)")
+        cur === 6, "pickMode(false,true,15)")
     + cardHtml("👥", tr("2인 대전 · 노란색 집 바꾸기", "2 Players · Yellow Home Swap"),
         tr("🟡 위아래 노란 진영 교환 · 말 17개 · 한 휴대폰", "🟡 Swap yellow camps · 17 pieces · one phone"),
-        cur === 6, "pickMode(false,true,17)")
+        cur === 7, "pickMode(false,true,17)")
     + cardHtml("👥", tr("3인 대전 · 같은 색 반대편", "3 Players · Same Colour Across"),
         tr("🔴 빨강 · 🔵 파랑 · 🟡 노랑 · 말 15개 · 한 휴대폰",
            "🔴 Red · 🔵 Blue · 🟡 Yellow · 15 pieces · one phone"),
-        cur === 7, "pickMode(false,false,15,true)")
-    + cardHtml("🌐", tr("온라인 3인 대전 · 같은 색 반대편", "Online 3 Players · Same Colour Across"),
-        tr("말 15개 · 두 명이 방 번호로 참가", "15 pieces · two guests join with the room code"),
-        cur === 8, "pickOnlineThree()"));
+        cur === 8, "pickMode(false,false,15,true)")));
 }
 function pickOnlineThree() {
   closeSheet();
@@ -1352,7 +1352,7 @@ function showSettings() {
         + "</button>").join("")
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.4.1", "Version 1.4.1") + "</div>"
+    + tr("버전 1.4.2", "Version 1.4.2") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

@@ -1116,7 +1116,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 2200);
 }
 function modeLong() {
-  const base = G.online ? tr("온라인 대전", "Online Match")
+  const base = G.online ? (G.onlineThree ? tr("온라인 3인 대전", "Online 3 Players") : tr("온라인 대전", "Online Match"))
     : (G.threePlayer ? tr("3인 대전", "3 Players")
        : G.vsAi ? tr("AI 대전", "AI") : tr("2인 대전", "2 Players"));
   const kind = G.swapHomes ? tr(" · 노란색 집 바꾸기", " · Yellow Swap")
@@ -1177,7 +1177,7 @@ function updateUI() {
   $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
   $("langBtn").textContent = G.english ? "한국어" : "Eng";
   $("pauseBtn").textContent = G.paused ? "▶" : "⏸";
-  $("modeBtn").textContent = G.online ? tr("🌐 온라인", "🌐 Online")
+  $("modeBtn").textContent = G.online ? (G.onlineThree ? tr("🌐 온라인 3인", "🌐 Online 3P") : tr("🌐 온라인", "🌐 Online"))
     : (G.threePlayer ? tr("👥 3인", "👥 3P") : G.vsAi ? "🤖 AI" : tr("👥 2인", "👥 2P"))
       + (G.swapHomes ? " 🟡" : " ◆") + G.pieceCount;
   $("newBtn").textContent = tr("↻  새 게임", "↻  New Game");
@@ -1279,16 +1279,19 @@ function pickMode(vsAi, swap, count, three) {
   setMode(vsAi, swap, count, three);
 }
 function showOnline() {
-  openSheet("<h2>" + tr("온라인 2인 대전", "Online 2 Players") + "</h2>"
+  openSheet("<h2>" + (G.onlineThree ? tr("온라인 3인 대전", "Online 3 Players") : tr("온라인 2인 대전", "Online 2 Players")) + "</h2>"
     + cardHtml("🏠", tr("방 만들기", "Create Room"),
         tr("내가 🔴 빨간 말 · 방 번호를 상대에게 알려주세요", "You are 🔴 Red · share the room code"),
         false, "createRoom()")
-    + '<div class="secttl">' + tr("🚪 방 번호로 참가하기 (내가 🔵 파란 말)",
-                                   "🚪 Join with Room Code (You are 🔵 Blue)") + "</div>"
+    + '<div class="secttl">' + (G.onlineThree
+        ? tr("🚪 방 번호로 참가하기 (먼저 🔵 파랑, 다음 🟡 노랑)",
+             "🚪 Join with Room Code (first 🔵 Blue, second 🟡 Yellow)")
+        : tr("🚪 방 번호로 참가하기 (내가 🔵 파란 말)",
+             "🚪 Join with Room Code (You are 🔵 Blue)")) + "</div>"
     + '<div class="joinrow"><input type="number" id="roomInput" inputmode="numeric" placeholder="'
     + tr("방 번호 6자리", "6-digit room code") + '">'
     + '<button onclick="joinRoom()">' + tr("참가", "Join") + "</button></div>"
-    + '<div class="note">' + tr("방을 만들 때는 먼저 대전 방식에서 원하는 방식을 한 번 선택한 뒤 온라인을 고르면 그 방식으로 시작합니다.",
+    + '<div class="note">' + G.onlineThree ? tr("두 명이 방 번호로 참가하면 시작합니다. 먼저 참가한 사람이 🔵 파랑, 다음 사람이 🟡 노랑입니다.", "The game starts when two guests join. First guest is 🔵 Blue, second is 🟡 Yellow.") : tr("방을 만들 때는 먼저 대전 방식에서 원하는 방식을 한 번 선택한 뒤 온라인을 고르면 그 방식으로 시작합니다.",
                                  "Tip: pick a match type first, then choose Online to host with that type.") + "</div>");
 }
 function createRoom() {
@@ -1352,7 +1355,7 @@ function showSettings() {
         + "</button>").join("")
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.4.3", "Version 1.4.3") + "</div>"
+    + tr("버전 1.4.5", "Version 1.4.5") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

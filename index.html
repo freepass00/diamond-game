@@ -80,6 +80,7 @@
 <header>
   <button class="hbtn" id="settingsBtn">⚙</button>
   <button class="hbtn" id="pauseBtn">▶</button>
+  <button class="hbtn" id="rotateBtn">⟳</button>
   <div class="titlebox">
     <div id="title">다이아몬드 게임</div>
     <div id="subtitle">Chinese Checkers</div>
@@ -134,7 +135,7 @@ const G = {
   aiLevel: parseInt(localStorage.getItem("aiLevel") || "2", 10),
   orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
   moveSound: localStorage.getItem("moveSound") !== "0",
-  onlineThree: false, guestColors: {}, pendingAssign: "",
+  onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0,
   keepScreenOn: true,
   invalidMark: null, invalidUntil: 0,
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
@@ -593,16 +594,18 @@ function setMode(vsAi, swap, count, three) {
   if (!G.started) G.started = true;
   newGame();
 }
-function boardRotationDeg() {
+function autoRotationDeg() {
   if (G.online && G.swapHomes && G.myColor === BLUE) return 180;
   if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online) return 60;
   return 0;
 }
+function boardRotationDeg() { return autoRotationDeg() + G.manualRotDeg; }
 function boardRotated() { return boardRotationDeg() !== 0; }
 function startOnline(host) {
   stopOnline();
   G.online = true; G.isHost = host;
   G.guestColors = {};
+  G.rosterJoined = host ? "R" : "";
   if (host) {
     G.onlineThree = G.threePlayer;
     if (G.onlineThree) { G.swapHomes = false; G.pieceCount = 15; }
@@ -634,7 +637,7 @@ function sendSync(type) {
   G.mqtt.publish([G.myId, type, G.swapHomes ? 1 : 0, G.pieceCount,
                   encode(), lf, lt, G.gameOver ? 1 : 0,
                   G.onlineThree ? 1 : 0, G.pendingAssign,
-                  G.waitingOpponent ? 1 : 0].join("~"));
+                  G.waitingOpponent ? 1 : 0, G.rosterJoined].join("~"));
 }
 function parsePt(s) {
   if (!s) return null;
@@ -649,6 +652,9 @@ function onOnlineMessage(msg) {
       if (!(f[0] in G.guestColors)) {
         G.guestColors[f[0]] = Object.keys(G.guestColors).length === 0 ? BLUE : YELLOW;
       }
+      G.rosterJoined = "R"
+        + (Object.values(G.guestColors).includes(BLUE) ? "B" : "")
+        + (Object.values(G.guestColors).includes(YELLOW) ? "Y" : "");
       const needed = G.onlineThree ? 2 : 1;
       G.waitingOpponent = Object.keys(G.guestColors).length < needed;
       G.pendingAssign = f[0] + ":" + G.guestColors[f[0]];
@@ -676,6 +682,7 @@ function onOnlineMessage(msg) {
   }
   G.vsAi = false;
   G.waitingOpponent = f.length > 10 && f[10] === "1";
+  if (f.length > 11) G.rosterJoined = f[11];
   G.applyingRemote = false;
   updateUI();
 }
@@ -1096,6 +1103,18 @@ function tapAt(x, y) {
     bx = g.cx + dx * Math.cos(a) - dy * Math.sin(a);
     by = g.cy + dx * Math.sin(a) + dy * Math.cos(a);
   }
+  const badgeAngles = [-90, -30, 30, 90, 150, -150];
+  for (let bi = 0; bi < badgeAngles.length; bi++) {
+    const tip = ptXY(campTriangles[bi][0], g);
+    const dx2 = tip.x - g.cx, dy2 = tip.y - g.cy, len2 = Math.hypot(dx2, dy2);
+    const bbx = tip.x + dx2 / len2 * g.spacing * 1.02;
+    const bby = tip.y + dy2 / len2 * g.spacing * 1.02;
+    if (Math.hypot(bx - bbx, by - bby) < g.spacing * 0.78) {
+      G.manualRotDeg = 90 - badgeAngles[bi] - autoRotationDeg();
+      draw();
+      return;
+    }
+  }
   let best = null, bestDist = g.spacing * 0.62;
   for (const p of holes) {
     const pt = ptXY(p, g);
@@ -1161,9 +1180,16 @@ function updateBanner() {
         + "  ·  ⏱ " + tr("경과 ", "") + elapsedText();
   } else {
     sub = modeLong() + "  ·  " + tr("", "Move ") + (G.moveCount + 1) + tr("번째 이동", "");
-    if (G.online) {
+    if (G.online && G.onlineThree) {
+      const roster = "🔴" + (G.rosterJoined.includes("R") ? "✓" : "…")
+        + " 🔵" + (G.rosterJoined.includes("B") ? "✓" : tr("대기", "wait"))
+        + " 🟡" + (G.rosterJoined.includes("Y") ? "✓" : tr("대기", "wait"));
+      sub = tr("방 ", "Room ") + G.roomCode + " · " + roster + "  ·  " + sub;
+    } else if (G.online) {
       sub = tr("방 ", "Room ") + G.roomCode + " · " + tr("나는 ", "You are ")
-          + (G.myColor === RED ? tr("빨간 말", "Red") : tr("파란 말", "Blue")) + "  ·  " + sub;
+          + (G.myColor === RED ? tr("빨간 말", "Red")
+             : G.myColor === YELLOW ? tr("노란 말", "Yellow") : tr("파란 말", "Blue"))
+          + "  ·  " + sub;
     }
     if (G.timeLimitSec > 0 && G.turnDeadlineAt && !G.paused) {
       const remain = Math.max(0, Math.ceil((G.turnDeadlineAt - Date.now()) / 1000));
@@ -1360,7 +1386,7 @@ function showSettings() {
         + "</button>").join("")
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.4.6", "Version 1.4.6") + "</div>"
+    + tr("버전 1.5.0", "Version 1.5.0") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1457,6 +1483,10 @@ The round badges around the board mark each camp. The side to move glows, and th
 // ---------- Buttons ----------
 $("settingsBtn").addEventListener("click", showSettings);
 $("pauseBtn").addEventListener("click", togglePause);
+$("rotateBtn").addEventListener("click", () => {
+  G.manualRotDeg = (G.manualRotDeg + 60) % 360;
+  draw();
+});
 $("langBtn").addEventListener("click", () => {
   G.english = !G.english;
   localStorage.setItem("english", G.english ? "1" : "0");

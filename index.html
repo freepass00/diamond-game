@@ -378,10 +378,17 @@ function legalPath(color, from, to) {
   }
   return [from, to];
 }
+function aiDelayMs() {
+  if (G.anim) {
+    const remain = (G.anim.path.length - 1) * G.anim.segFrames - G.anim.frame;
+    if (remain > 0) return Math.max(650, remain * 16.7 + 250);
+  }
+  return 650;
+}
 function startAnim(color, path) {
   if (!G.moveAnim || !path || path.length < 2) { G.anim = null; return; }
   G.anim = {color, path, frame: 0, lastTs: 0, emaDelta: 1,
-            segFrames: Math.max(6, Math.round(G.animSegMs / 16.7)), sounded: 0};
+            segFrames: Math.max(4, Math.round(G.animSegMs / 16.7 * (Math.min(screen.width, screen.height) >= 600 ? 0.55 : 1))), sounded: 0};
   const step = (ts) => {
     if (!G.anim) return;
     if (G.anim.lastTs) {
@@ -435,7 +442,7 @@ function endTurn() {
   if (G.online && !G.applyingRemote) sendSync("STATE");
   if (G.vsAi && G.turn === BLUE && !G.gameOver) {
     G.aiThinking = true; updateUI();
-    setTimeout(aiMove, 650);
+    setTimeout(aiMove, aiDelayMs());
   }
 }
 function hexDist(a, b) {
@@ -1642,7 +1649,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.2.4", "Version 2.2.4") + "</div>"
+    + tr("버전 2.2.5", "Version 2.2.5") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

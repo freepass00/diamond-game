@@ -417,18 +417,6 @@ function legalPath(color, from, to) {
   return [from, to];
 }
 function aiDelayMs() {
-  if (G.selected && G.pieces.has(key(G.selected))) {
-    const pt = ptXY(G.selected, g);
-    const rad = sp * 0.40;
-    ctx.save();
-    ctx.translate(pt.x, pt.y);
-    ctx.rotate(-boardRotationDeg() * Math.PI / 180);
-    ctx.scale(1, 1 / (G.view3d ? 0.82 : 1));
-    ctx.beginPath();
-    ctx.ellipse(0, G.view3d ? -rad * 0.65 : 0, rad + sp * 0.14, rad + sp * 0.14, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "#14ab4f"; ctx.lineWidth = sp * 0.12; ctx.stroke();
-    ctx.restore();
-  }
   if (G.anim) {
     const remain = (G.anim.path.length - 1) * G.anim.segFrames - G.anim.frame;
     if (remain > 0) return Math.max(650, remain * 16.7 + 250);
@@ -1325,6 +1313,18 @@ function draw() {
     }
   }
 
+  if (G.selected && G.pieces.has(key(G.selected))) {
+    const pt = ptXY(G.selected, g);
+    const rad = sp * 0.40;
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+    ctx.rotate(-boardRotationDeg() * Math.PI / 180);
+    ctx.scale(1, 1 / (G.view3d ? 0.82 : 1));
+    ctx.beginPath();
+    ctx.ellipse(0, G.view3d ? -rad * 0.65 : 0, rad + sp * 0.14, rad + sp * 0.14, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "#14ab4f"; ctx.lineWidth = sp * 0.12; ctx.stroke();
+    ctx.restore();
+  }
   if (G.anim) {
     const segF = Math.min(G.anim.frame / G.anim.segFrames, G.anim.path.length - 1);
     const seg = Math.min(Math.floor(segF), G.anim.path.length - 2);
@@ -1796,7 +1796,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.5", "Version 2.6.5") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.6", "Version 2.6.6") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

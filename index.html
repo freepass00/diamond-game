@@ -1305,7 +1305,15 @@ function draw() {
       ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
-      ctx.fillStyle = base; ctx.fill();
+      if (G.gfxHigh) {
+        const dark = color === RED ? "#8f2418" : color === YELLOW ? "#9c6f00" : "#173a82";
+        const grad = ctx.createRadialGradient(pt.x - rad * 0.35, pt.y - rad * 0.4, rad * 0.1, pt.x, pt.y, rad);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.3, base);
+        grad.addColorStop(1, dark);
+        ctx.fillStyle = grad;
+      } else ctx.fillStyle = base;
+      ctx.fill();
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
       ctx.beginPath();
       ctx.arc(pt.x - rad * 0.32, pt.y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
@@ -1796,7 +1804,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.6", "Version 2.6.6") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.7", "Version 2.6.7") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

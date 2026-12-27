@@ -11,15 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Upload to Cafe24 via FTP
+      - name: Upload to Cafe24 via HTTPS
         env:
-          FTP_USER: ${{ secrets.CAFE24_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+          UPLOAD_TOKEN: ${{ secrets.CAFE24_UPLOAD_TOKEN }}
         run: |
-          curl -sS --ftp-create-dirs -T index.html \
-            "ftp://freepassid.mycafe24.com/www/diamond/index.html" \
-            --user "$FTP_USER:$FTP_PASSWORD"
-          curl -sS --ftp-create-dirs -T brokers.json \
-            "ftp://freepassid.mycafe24.com/www/diamond/brokers.json" \
-            --user "$FTP_USER:$FTP_PASSWORD"
-          echo "uploaded"
+          for f in index.html brokers.json; do
+            curl -sS -X POST https://freepassid.mycafe24.com/diamond/upload.php \
+              --data-urlencode "token=$UPLOAD_TOKEN" \
+              --data-urlencode "name=$f" \
+              --data-urlencode "data=$(base64 -w0 $f)"
+            echo
+          done

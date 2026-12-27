@@ -533,7 +533,10 @@ function aiMove() {
 }
 
 // ---------- Pause / timer ----------
-function togglePause() { if (G.paused) resumeGame(); else pauseGame(); }
+function togglePause() {
+  if (G.paused) resumeGame(); else pauseGame();
+  if (G.online && !G.applyingRemote) sendSync("PAUSE");
+}
 function pauseGame() {
   if (G.paused || G.gameOver) return;
   G.paused = true;
@@ -642,7 +645,8 @@ function sendSync(type) {
                   encode(), lf, lt, G.gameOver ? 1 : 0,
                   G.onlineThree ? 1 : 0, G.pendingAssign,
                   G.waitingOpponent ? 1 : 0, G.rosterJoined,
-                  G.timeLimitSec, G.winnerColor || 0, G.undoCount || 0].join("~"));
+                  G.timeLimitSec, G.winnerColor || 0, G.undoCount || 0,
+                  G.paused ? 1 : 0, G.started ? 1 : 0].join("~"));
 }
 function parsePt(s) {
   if (!s) return null;
@@ -704,6 +708,12 @@ function onOnlineMessage(msg) {
     }
   }
   if (f.length > 14) G.undoCount = parseInt(f[14], 10) || 0;
+  if (f.length > 16) {
+    const remotePaused = f[15] === "1";
+    G.started = f[16] === "1";
+    if (remotePaused && !G.paused) pauseGame();
+    else if (!remotePaused && G.paused) resumeGame();
+  }
   G.applyingRemote = false;
   if (f[1] === "STATE" && G.lastFrom && G.lastTo) {
     const dist = Math.max(Math.abs(G.lastTo.q - G.lastFrom.q),
@@ -1417,7 +1427,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.8.0", "Version 1.8.0") + "</div>"
+    + tr("버전 1.8.2", "Version 1.8.2") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1433,6 +1443,7 @@ function setTimeLimit(l) {
   localStorage.setItem("timeLimitSec", String(l));
   G.timerTurnKey = "";
   refreshTurnTimer();
+  if (G.online && G.isHost) sendSync("STATE");
   showSettings();
   updateUI();
 }

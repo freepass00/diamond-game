@@ -137,7 +137,7 @@ const G = {
   moveSound: localStorage.getItem("moveSound") !== "0",
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
   animSegMs: parseInt(localStorage.getItem("animSegMs") || "380", 10),
-  onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0,
+  onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0, displayRotDeg: 0,
   keepScreenOn: true,
   invalidMark: null, invalidUntil: 0,
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
@@ -342,6 +342,42 @@ function onTap(p) {
   }
 }
 let audioCtx = null;
+function playRotateSound() {
+  if (!G.moveSound) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(320, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(760, audioCtx.currentTime + 0.35);
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+    o.connect(g).connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + 0.42);
+  } catch (e) {}
+}
+function animateRotationTo(newManual, forward) {
+  let delta = ((newManual - G.displayRotDeg) % 360 + 360) % 360;
+  if (!forward && delta > 180) delta -= 360;
+  if (delta === 0) return;
+  G.manualRotDeg = ((newManual % 360) + 360) % 360;
+  playRotateSound();
+  const from = G.displayRotDeg;
+  const frames = Math.max(12, Math.round(Math.abs(delta) / 60 * 24));
+  let frame = 0;
+  const step = () => {
+    frame++;
+    let fr = Math.min(frame / frames, 1);
+    fr = fr < 0.5 ? 2 * fr * fr : 1 - Math.pow(-2 * fr + 2, 2) / 2;
+    G.displayRotDeg = from + delta * fr;
+    draw();
+    if (frame < frames) requestAnimationFrame(step);
+    else { G.displayRotDeg = G.manualRotDeg; draw(); }
+  };
+  requestAnimationFrame(step);
+}
 function playMoveSound(jump) {
   if (!G.moveSound) return;
   try {
@@ -685,7 +721,7 @@ function autoRotationDeg() {
   if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online) return 60;
   return 0;
 }
-function boardRotationDeg() { return autoRotationDeg() + G.manualRotDeg; }
+function boardRotationDeg() { return autoRotationDeg() + G.displayRotDeg; }
 function boardRotated() { return boardRotationDeg() !== 0; }
 function startOnline(host) {
   stopOnline();
@@ -1334,8 +1370,7 @@ function tapAt(x, y) {
     const bbx = tip.x + dx2 / len2 * g.spacing * 1.02;
     const bby = tip.y + dy2 / len2 * g.spacing * 1.02;
     if (Math.hypot(bx - bbx, by - bby) < g.spacing * 0.78) {
-      G.manualRotDeg = 90 - badgeAngles[bi] - autoRotationDeg();
-      draw();
+      animateRotationTo(90 - badgeAngles[bi] - autoRotationDeg(), false);
       return;
     }
   }
@@ -1616,7 +1651,7 @@ function showSettings() {
     + '<button class="' + (!G.showHints ? "sel" : "") + '" onclick="setHints(false)"' + ((G.online && !G.isHost) ? ' disabled style="opacity:.45"' : '') + '>'
     + tr("숨기기", "Hide") + "</button>"
     + "</div>"
-    + '<div class="secttl">' + tr("🔊 말 놓는 소리", "🔊 Move Sound") + "</div>"
+    + '<div class="secttl">' + tr("🔊 효과음", "🔊 Sound Effects") + "</div>"
     + '<div class="chiprow">'
     + '<button class="' + (G.moveSound ? "sel" : "") + '" onclick="setMoveSound(true)">'
     + tr("켜기", "On") + "</button>"
@@ -1649,7 +1684,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.2.6", "Version 2.2.6") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.3.0", "Version 2.3.0") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1761,7 +1796,7 @@ window.addEventListener("beforeunload", e => {
 });
 
 function showHelp() {
-  const text = G.english ? "[Board and pieces]\n121 holes, 37 in the white centre, 15 in each of the six camps. Neighbouring camps share one corner hole. Camp colours: yellow (top/bottom), red (upper-left/lower-right), blue (upper-right/lower-left).\n\n[Match types]\nChoose with the 🎮 Match Type button below.\n• Online 2 Players / Online 3 Players\n• vs AI: same colour across (15), yellow home swap (15/17)\n• 2 Players (one phone): same colour across (15), yellow home swap (15/17)\n• 3 Players (one phone): red, blue and yellow, 15 each, starting in non-adjacent camps.\nIn vs-AI same colour, the board is rotated so your red camp is at the bottom centre.\n\n[17-piece rule]\nOne extra piece sits at each end of the front row of five, one row inside the neighbouring camp. You may leave only to the front row and enter only into that hole, but chained jumps may pass through. You cannot stay inside another colour's camp beyond its first row.\n\n[Moving]\n• Tap your piece to see legal destinations in green, including chained jumps.\n• With hints hidden, tapping an unreachable hole shows a red mark.\n• Jumped pieces are not captured.\n• Fill your goal camp to win; an opponent piece on a shared corner does not block the win.\n\n[Online play]\nHost is 🔴 Red, first guest 🔵 Blue, second guest in 3-player 🟡 Yellow. The banner shows who has joined, e.g. 🔴✓ 🔵✓ 🟡wait. Turn order: red → blue → yellow. You hear a sound when your opponent moves too. The move time limit and hint setting follow the host; guests cannot change them. When the game ends, both sides see which colour won. Long status text wraps to two lines.\n\n[AI]\nDifficulty: Easy / Normal / Hard (default Hard). Hard looks ahead but thinks for at most 2.5 seconds.\n\n[Settings and extras]\n• Move time limit: Off/10/15/20/25/30s. With Off, a turn never passes on timeout.\n• Hints, move sound, move animation, screen orientation, keep-screen-on. Settings persist.\n• Press ▶ Start to begin; it becomes ⏸ Pause. Paused time is excluded.\n• New game asks for confirmation; the end shows moves and elapsed time.\n• Undo is limited to 5 times per game; the button shows how many you have used. Online, you can request an undo only after your move and before your opponent moves, and it happens only if your opponent approves.\n• Pinch to zoom, drag to pan, double-tap to zoom/reset.\n• ⟳ Rotate turns the board by 1/6; tapping a camp badge brings that camp to the bottom.\n• Korean/English toggle; version shown in Settings." : "【게임판과 말】\n구멍 121개, 가운데 흰 부분 37개, 여섯 진영은 각각 15개입니다. 이웃 진영끼리는 모서리 구멍 하나를 나눠 씁니다. 진영 색은 노랑(위·아래), 빨강(왼쪽 위·오른쪽 아래), 파랑(오른쪽 위·왼쪽 아래)입니다.\n\n【대전 방식】\n아래 🎮 대전 방식 버튼에서 고릅니다.\n• 온라인 2인 대전 / 온라인 3인 대전\n• AI 대전: 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 2인 대전(한 휴대폰): 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 3인 대전(한 휴대폰): 빨강·파랑·노랑 15개씩, 서로 붙지 않은 진영에서 시작해 반대편 같은 색으로 갑니다.\nAI 같은 색 반대편에서는 내 빨간 진영이 아래쪽 중앙에 오게 판을 돌려 보여줍니다.\n\n【17개 규칙】\n앞줄 5개 양옆에 말 1개씩 더 놓습니다. 그 자리는 이웃 진영 안쪽 한 줄입니다. 나갈 때는 앞줄이 도착지여야 하고, 들어갈 때도 그 자리로 들어가야 합니다. 다만 다른 말을 여러 번 뛰어넘어 지나가는 것은 됩니다. 다른 색 진영 안쪽에 머무는 것은 안 되고, 첫 줄까지만 들어갈 수 있습니다.\n\n【말 움직이기】\n• 내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 여러 번 점프가 모두 표시됩니다.\n• 힌트를 숨긴 상태에서 갈 수 없는 곳을 누르면 빨간 표시와 안내가 나옵니다.\n• 점프해도 상대 말은 잡히지 않습니다.\n• 목표 진영을 다 채우면 이깁니다. 공유 모서리에 상대 말이 남아 있어도 승리가 막히지 않습니다.\n\n【온라인 대전】\n방 만든 사람은 🔴 빨강, 먼저 참가한 사람은 🔵 파랑, 3인에서는 다음 참가자가 🟡 노랑입니다. 3인은 두 명이 다 들어올 때까지 기다리고, 위쪽 배너에 🔴✓ 🔵✓ 🟡대기처럼 참가 현황이 표시됩니다. 차례는 빨강 → 파랑 → 노랑 순서입니다. 상대가 말을 놓을 때도 소리가 납니다. 공격 제한시간과 힌트 보이기/숨기기는 방을 만든 사람의 설정으로 맞춰지며, 참가자는 바꿀 수 없습니다. 게임이 끝나면 양쪽 모두 어떤 말이 이겼는지 표시됩니다. 위쪽 상태 표시는 길면 두 줄로 나옵니다. 집 바꾸기에서 참가한 사람도 자기 진영이 아래쪽에 오게 판이 돌아갑니다. 다른 장소에서도 인터넷만 되면 됩니다. 모두 같은 버전을 써야 합니다.\n\n【AI】\n난이도는 쉬움·보통·어려움, 기본은 어려움입니다. 어려움은 상대 응수까지 내다보되 생각 시간은 2.5초로 제한했습니다.\n\n【설정과 편의 기능】\n• 공격 제한시간: 없음·10·15·20·25·30초. 없음이면 어떤 경우에도 시간 초과로 차례가 넘어가지 않습니다.\n• 힌트 보이기/숨기기, 말 놓는 소리·이동 애니메이션 켜기/끄기, 화면 방향 자동/세로 고정/가로 고정, 화면유지 켬/끔. 설정은 껐다 켜도 유지됩니다.\n• 시작은 ▶ 시작 버튼으로, 누르면 ⏸ 멈춤으로 바뀝니다. 멈춘 시간은 경과 시간에서 빠집니다.\n• 새 게임은 확인 창을 거치고, 끝나면 이동 횟수와 경과 시간이 나옵니다.\n• 무르기는 한 판에 5번까지만 할 수 있고, 무르기 버튼에 지금까지 쓴 횟수가 표시됩니다. 온라인에서는 내가 둔 뒤 상대가 두기 전까지만 무르기를 요청할 수 있고, 상대가 승인해야 무를 수 있습니다.\n• 판 확대·이동, 두 번 눌러 확대/복귀, 확대 초기화 버튼이 있습니다.\n• ⟳ 판 돌리기 버튼으로 판을 1/6씩 돌리고, 진영 꼭지점 배지를 누르면 그 진영이 아래로 옵니다.\n• 한국어/English 전환, 설정 아래 버전 표시.";
+  const text = G.english ? "[Board and pieces]\n121 holes, 37 in the white centre, 15 in each of the six camps. Neighbouring camps share one corner hole. Camp colours: yellow (top/bottom), red (upper-left/lower-right), blue (upper-right/lower-left).\n\n[Match types]\nChoose with the 🎮 Match Type button below.\n• Online 2 Players / Online 3 Players\n• vs AI: same colour across (15), yellow home swap (15/17)\n• 2 Players (one phone): same colour across (15), yellow home swap (15/17)\n• 3 Players (one phone): red, blue and yellow, 15 each, starting in non-adjacent camps.\nIn vs-AI same colour, the board is rotated so your red camp is at the bottom centre.\n\n[17-piece rule]\nOne extra piece sits at each end of the front row of five, one row inside the neighbouring camp. You may leave only to the front row and enter only into that hole, but chained jumps may pass through. You cannot stay inside another colour's camp beyond its first row.\n\n[Moving]\n• Tap your piece to see legal destinations in green, including chained jumps.\n• With hints hidden, tapping an unreachable hole shows a red mark.\n• Jumped pieces are not captured.\n• Fill your goal camp to win; an opponent piece on a shared corner does not block the win.\n\n[Online play]\nHost is 🔴 Red, first guest 🔵 Blue, second guest in 3-player 🟡 Yellow. The banner shows who has joined, e.g. 🔴✓ 🔵✓ 🟡wait. Turn order: red → blue → yellow. You hear a sound when your opponent moves too. The move time limit and hint setting follow the host; guests cannot change them. When the game ends, both sides see which colour won. Long status text wraps to two lines.\n\n[AI]\nDifficulty: Easy / Normal / Hard (default Hard). Hard looks ahead but thinks for at most 2.5 seconds.\n\n[Settings and extras]\n• Move time limit: Off/10/15/20/25/30s. With Off, a turn never passes on timeout.\n• Hints, sound effects, move animation, screen orientation, keep-screen-on. Settings persist.\n• Press ▶ Start to begin; it becomes ⏸ Pause. Paused time is excluded.\n• New game asks for confirmation; the end shows moves and elapsed time.\n• Undo is limited to 5 times per game; the button shows how many you have used. Online, you can request an undo only after your move and before your opponent moves, and it happens only if your opponent approves.\n• Pinch to zoom, drag to pan, double-tap to zoom/reset.\n• ⟳ Rotate turns the board by 1/6; tapping a camp badge brings that camp to the bottom.\n• Korean/English toggle; version shown in Settings." : "【게임판과 말】\n구멍 121개, 가운데 흰 부분 37개, 여섯 진영은 각각 15개입니다. 이웃 진영끼리는 모서리 구멍 하나를 나눠 씁니다. 진영 색은 노랑(위·아래), 빨강(왼쪽 위·오른쪽 아래), 파랑(오른쪽 위·왼쪽 아래)입니다.\n\n【대전 방식】\n아래 🎮 대전 방식 버튼에서 고릅니다.\n• 온라인 2인 대전 / 온라인 3인 대전\n• AI 대전: 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 2인 대전(한 휴대폰): 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 3인 대전(한 휴대폰): 빨강·파랑·노랑 15개씩, 서로 붙지 않은 진영에서 시작해 반대편 같은 색으로 갑니다.\nAI 같은 색 반대편에서는 내 빨간 진영이 아래쪽 중앙에 오게 판을 돌려 보여줍니다.\n\n【17개 규칙】\n앞줄 5개 양옆에 말 1개씩 더 놓습니다. 그 자리는 이웃 진영 안쪽 한 줄입니다. 나갈 때는 앞줄이 도착지여야 하고, 들어갈 때도 그 자리로 들어가야 합니다. 다만 다른 말을 여러 번 뛰어넘어 지나가는 것은 됩니다. 다른 색 진영 안쪽에 머무는 것은 안 되고, 첫 줄까지만 들어갈 수 있습니다.\n\n【말 움직이기】\n• 내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 여러 번 점프가 모두 표시됩니다.\n• 힌트를 숨긴 상태에서 갈 수 없는 곳을 누르면 빨간 표시와 안내가 나옵니다.\n• 점프해도 상대 말은 잡히지 않습니다.\n• 목표 진영을 다 채우면 이깁니다. 공유 모서리에 상대 말이 남아 있어도 승리가 막히지 않습니다.\n\n【온라인 대전】\n방 만든 사람은 🔴 빨강, 먼저 참가한 사람은 🔵 파랑, 3인에서는 다음 참가자가 🟡 노랑입니다. 3인은 두 명이 다 들어올 때까지 기다리고, 위쪽 배너에 🔴✓ 🔵✓ 🟡대기처럼 참가 현황이 표시됩니다. 차례는 빨강 → 파랑 → 노랑 순서입니다. 상대가 말을 놓을 때도 소리가 납니다. 공격 제한시간과 힌트 보이기/숨기기는 방을 만든 사람의 설정으로 맞춰지며, 참가자는 바꿀 수 없습니다. 게임이 끝나면 양쪽 모두 어떤 말이 이겼는지 표시됩니다. 위쪽 상태 표시는 길면 두 줄로 나옵니다. 집 바꾸기에서 참가한 사람도 자기 진영이 아래쪽에 오게 판이 돌아갑니다. 다른 장소에서도 인터넷만 되면 됩니다. 모두 같은 버전을 써야 합니다.\n\n【AI】\n난이도는 쉬움·보통·어려움, 기본은 어려움입니다. 어려움은 상대 응수까지 내다보되 생각 시간은 2.5초로 제한했습니다.\n\n【설정과 편의 기능】\n• 공격 제한시간: 없음·10·15·20·25·30초. 없음이면 어떤 경우에도 시간 초과로 차례가 넘어가지 않습니다.\n• 힌트 보이기/숨기기, 효과음·이동 애니메이션 켜기/끄기, 화면 방향 자동/세로 고정/가로 고정, 화면유지 켬/끔. 설정은 껐다 켜도 유지됩니다.\n• 시작은 ▶ 시작 버튼으로, 누르면 ⏸ 멈춤으로 바뀝니다. 멈춘 시간은 경과 시간에서 빠집니다.\n• 새 게임은 확인 창을 거치고, 끝나면 이동 횟수와 경과 시간이 나옵니다.\n• 무르기는 한 판에 5번까지만 할 수 있고, 무르기 버튼에 지금까지 쓴 횟수가 표시됩니다. 온라인에서는 내가 둔 뒤 상대가 두기 전까지만 무르기를 요청할 수 있고, 상대가 승인해야 무를 수 있습니다.\n• 판 확대·이동, 두 번 눌러 확대/복귀, 확대 초기화 버튼이 있습니다.\n• ⟳ 판 돌리기 버튼으로 판을 1/6씩 돌리고, 진영 꼭지점 배지를 누르면 그 진영이 아래로 옵니다.\n• 한국어/English 전환, 설정 아래 버전 표시.";
   openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>"
     + '<div class="helptext">' + text + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
@@ -1772,8 +1807,7 @@ function showHelp() {
 $("settingsBtn").addEventListener("click", showSettings);
 $("pauseBtn").addEventListener("click", togglePause);
 $("rotateBtn").addEventListener("click", () => {
-  G.manualRotDeg = (G.manualRotDeg + 60) % 360;
-  draw();
+  animateRotationTo(G.manualRotDeg + 60, true);
 });
 $("modeBtn").addEventListener("click", showMode);
 $("newBtn").addEventListener("click", confirmNewGame);

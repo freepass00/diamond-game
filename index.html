@@ -380,17 +380,18 @@ function legalPath(color, from, to) {
 }
 function startAnim(color, path) {
   if (!G.moveAnim || !path || path.length < 2) { G.anim = null; return; }
-  G.anim = {color, path, start: performance.now(), segMs: G.animSegMs, sounded: 0};
+  G.anim = {color, path, frame: 0,
+            segFrames: Math.max(6, Math.round(G.animSegMs / 16.7)), sounded: 0};
   const step = () => {
     if (!G.anim) return;
-    const el = performance.now() - G.anim.start;
-    const seg = Math.floor(el / G.anim.segMs);
+    G.anim.frame++;
+    const seg = Math.floor(G.anim.frame / G.anim.segFrames);
     if (seg > G.anim.sounded && seg < G.anim.path.length - 1) {
       G.anim.sounded = seg;
       playMoveSound(true);
     }
     draw();
-    if (el < (G.anim.path.length - 1) * G.anim.segMs) requestAnimationFrame(step);
+    if (G.anim && G.anim.frame < (G.anim.path.length - 1) * G.anim.segFrames) requestAnimationFrame(step);
     else { G.anim = null; draw(); }
   };
   requestAnimationFrame(step);
@@ -1181,8 +1182,7 @@ function draw() {
   }
 
   if (G.anim) {
-    const el = performance.now() - G.anim.start;
-    const segF = Math.min(el / G.anim.segMs, G.anim.path.length - 1);
+    const segF = Math.min(G.anim.frame / G.anim.segFrames, G.anim.path.length - 1);
     const seg = Math.min(Math.floor(segF), G.anim.path.length - 2);
     let fr = segF - seg;
     fr = fr < 0.5 ? 2 * fr * fr : 1 - Math.pow(-2 * fr + 2, 2) / 2;
@@ -1636,7 +1636,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.2.0", "Version 2.2.0") + "</div>"
+    + tr("버전 2.2.1", "Version 2.2.1") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

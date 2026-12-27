@@ -1,0 +1,25 @@
+name: Deploy to Cafe24
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - brokers.json
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload to Cafe24 via FTP
+        env:
+          FTP_USER: ${{ secrets.CAFE24_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+        run: |
+          curl -sS --ftp-create-dirs -T index.html \
+            "ftp://freepassid.mycafe24.com/www/diamond/index.html" \
+            --user "$FTP_USER:$FTP_PASSWORD"
+          curl -sS --ftp-create-dirs -T brokers.json \
+            "ftp://freepassid.mycafe24.com/www/diamond/brokers.json" \
+            --user "$FTP_USER:$FTP_PASSWORD"
+          echo "uploaded"

@@ -1079,6 +1079,41 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
+function drawPawn(x, y, rad, color) {
+  const base = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7";
+  const dark = color === RED ? "#8f2418" : color === YELLOW ? "#9c6f00" : "#173a82";
+  const light = color === RED ? "#ff8a75" : color === YELLOW ? "#ffe08a" : "#7aa2ff";
+  const h = rad * 2.6;
+  ctx.beginPath();
+  ctx.ellipse(x, y + rad * 0.25, rad * 1.05, rad * 0.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y, rad, rad * 0.45, 0, 0, Math.PI * 2);
+  ctx.fillStyle = dark; ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y - rad * 0.18, rad, rad * 0.45, 0, 0, Math.PI * 2);
+  ctx.fillStyle = base; ctx.fill();
+  const grad = ctx.createLinearGradient(x - rad, y, x + rad, y);
+  grad.addColorStop(0, light);
+  grad.addColorStop(0.45, base);
+  grad.addColorStop(1, dark);
+  ctx.beginPath();
+  ctx.moveTo(x - rad * 0.78, y - rad * 0.15);
+  ctx.lineTo(x - rad * 0.30, y - h);
+  ctx.lineTo(x + rad * 0.30, y - h);
+  ctx.lineTo(x + rad * 0.78, y - rad * 0.15);
+  ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y - h, rad * 0.34, rad * 0.30, 0, 0, Math.PI * 2);
+  ctx.fillStyle = light; ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y - h - rad * 0.05, rad * 0.16, rad * 0.14, 0, 0, Math.PI * 2);
+  ctx.fillStyle = dark; ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x - rad * 0.28, y - h - rad * 0.18, rad * 0.14, rad * 0.20, -0.4, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+}
 function draw() {
   const dpr = window.devicePixelRatio || 1;
   const g = boardGeom();
@@ -1230,35 +1265,26 @@ function draw() {
     }
   }
   // Pieces
-  for (const [k, color] of G.pieces) {
+  for (const [k, color] of [...G.pieces].sort((a,b)=>a[0].split(",")[1]-b[0].split(",")[1])) {
     if (G.anim && k === key(G.anim.path[G.anim.path.length - 1])) continue;
     const [q, r] = k.split(",").map(Number);
     const pt = ptXY({q, r}, g);
     const rad = sp * 0.40;
-    const base = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7";
-    const dark = color === RED ? "#8f2418" : color === YELLOW ? "#9c6f00" : "#173a82";
-    const lift = G.view3d ? sp * 0.30 : 0;
-    ctx.beginPath();
-    ctx.ellipse(pt.x, pt.y + sp * 0.10, rad * 1.05, rad * 0.55, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
     if (G.view3d) {
-      ctx.fillStyle = dark;
-      ctx.fillRect(pt.x - rad, pt.y - lift, rad * 2, lift);
+      drawPawn(pt.x, pt.y, rad, color);
+    } else {
+      const base = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7";
       ctx.beginPath();
-      ctx.ellipse(pt.x, pt.y, rad, rad * 0.82, 0, 0, Math.PI);
-      ctx.fill();
+      ctx.ellipse(pt.x, pt.y + sp * 0.10, rad * 1.05, rad * 0.55, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = base; ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(pt.x - rad * 0.32, pt.y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
     }
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y - lift, rad, 0, Math.PI * 2);
-    const grad = ctx.createRadialGradient(pt.x - rad * 0.35, pt.y - lift - rad * 0.4, rad * 0.1, pt.x, pt.y - lift, rad);
-    grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.25, base);
-    grad.addColorStop(1, dark);
-    ctx.fillStyle = G.view3d ? grad : base; ctx.fill();
-    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(pt.x - rad * 0.32, pt.y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
     if (G.selected && G.selected.q === q && G.selected.r === r) {
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, rad + sp * 0.14, 0, Math.PI * 2);
@@ -1275,13 +1301,16 @@ function draw() {
     const x = a.x + (b.x - a.x) * fr;
     const y = a.y + (b.y - a.y) * fr - Math.sin(fr * Math.PI) * sp * 0.35;
     const rad = sp * 0.44;
-    ctx.beginPath(); ctx.arc(x, y + sp * 0.10, rad, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
-    ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fillStyle = G.anim.color === RED ? "#d93b2b" : G.anim.color === YELLOW ? "#f5b000" : "#2457c7"; ctx.fill();
-    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
-    ctx.beginPath(); ctx.arc(x - rad * 0.32, y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
+    if (G.view3d) drawPawn(x, y, rad, G.anim.color);
+    else {
+      ctx.beginPath(); ctx.arc(x, y + sp * 0.10, rad, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = G.anim.color === RED ? "#d93b2b" : G.anim.color === YELLOW ? "#f5b000" : "#2457c7"; ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - rad * 0.32, y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
+    }
   }
   drawBadges(g);
 }
@@ -1734,7 +1763,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.5.0", "Version 2.5.0") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.0", "Version 2.6.0") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

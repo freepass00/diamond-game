@@ -47,7 +47,9 @@
   #boardWrap { flex:1; min-height:0; position:relative; }
   canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .menurow { display:flex; gap:8px; margin-top:8px; }
-  .menurow button { flex:1; height:54px; font-size:13px; white-space:nowrap; overflow:hidden; }
+  .menurow button { flex:1; height:48px; font-size:14px; white-space:nowrap; overflow:hidden; }
+  #pauseBtn { font-size:17px; }
+  #newBtn, #undoBtn, #rotateBtn { font-size:16px; }
   #toast { position:fixed; left:50%; bottom:150px; transform:translateX(-50%);
            background:rgba(0,0,0,.78); color:#fff; padding:10px 18px; border-radius:20px;
            font-size:15px; font-weight:600; opacity:0; transition:opacity .25s;
@@ -87,26 +89,25 @@
   <div id="title">다이아몬드 게임</div>
   <div id="subtitle">Chinese Checkers</div>
 </header>
-<div id="controls">
-  <button id="settingsBtn">⚙ 설정</button>
-  <button id="pauseBtn">▶ 시작</button>
-  <button id="rotateBtn">⟳ 판 돌리기</button>
-  <button id="langBtn">Eng</button>
-</div>
 <div id="banner">
   <div id="bannerTitle"></div>
   <div id="bannerSub"></div>
 </div>
 <div id="boardWrap"><canvas id="board"></canvas></div>
 <div class="menurow">
+  <button id="pauseBtn"></button>
   <button id="modeBtn"></button>
   <button id="newBtn"></button>
-  <button id="undoBtn"></button>
 </div>
 <div class="menurow">
+  <button id="undoBtn"></button>
   <button id="zoomBtn"></button>
-  <button id="screenBtn"></button>
+  <button id="rotateBtn"></button>
+</div>
+<div class="menurow">
   <button id="helpBtn"></button>
+  <button id="screenBtn"></button>
+  <button id="settingsBtn"></button>
 </div>
 <div id="toast"></div>
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
@@ -1207,15 +1208,14 @@ function updateBanner() {
 function updateUI() {
   $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
   $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
-  $("langBtn").textContent = G.english ? "한국어" : "Eng";
-  $("pauseBtn").textContent = G.paused ? tr("▶ 시작", "▶ Start") : tr("⏸ 멈춤", "⏸ Pause");
+  $("pauseBtn").textContent = G.paused ? tr("▶  시작", "▶  Start") : tr("❚❚  멈춤", "❚❚  Pause");
   $("settingsBtn").textContent = tr("⚙ 설정", "⚙ Settings");
   $("rotateBtn").textContent = tr("⟳ 판 돌리기", "⟳ Rotate");
   $("modeBtn").innerHTML = tr("🎮 대전 방식", "🎮 Match Type") + "<br><small>"
     + (G.online ? (G.onlineThree ? tr("🌐 온라인 3인", "🌐 Online 3P") : tr("🌐 온라인 2인", "🌐 Online 2P"))
        : (G.threePlayer ? tr("👥 3인", "👥 3P") : G.vsAi ? "🤖 AI" : tr("👥 2인", "👥 2P"))
          + (G.swapHomes ? " 🟡" : " ◆") + G.pieceCount) + "</small>";
-  $("newBtn").textContent = tr("↻  새 게임", "↻  New Game");
+  $("newBtn").textContent = tr("⟳  새 게임", "⟳  New Game");
   $("undoBtn").textContent = tr("↩  무르기", "↩  Undo");
   $("zoomBtn").textContent = tr("🔍  확대 초기화", "🔍  Zoom Reset");
   $("screenBtn").textContent = G.keepScreenOn
@@ -1394,10 +1394,21 @@ function showSettings() {
         + [tr("자동", "Auto"), tr("세로 고정", "Portrait"), tr("가로 고정", "Landscape")][l]
         + "</button>").join("")
     + "</div>"
+    + '<div class="secttl">' + tr("🌐 언어 / Language", "🌐 Language / 언어") + "</div>"
+    + '<div class="chiprow">'
+    + '<button class="' + (!G.english ? "sel" : "") + '" onclick="setLanguage(false)">한국어</button>'
+    + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
+    + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.6.0", "Version 1.6.0") + "</div>"
+    + tr("버전 1.7.0", "Version 1.7.0") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
+}
+function setLanguage(v) {
+  G.english = v;
+  localStorage.setItem("english", v ? "1" : "0");
+  showSettings();
+  updateUI();
 }
 function setTimeLimit(l) {
   G.timeLimitSec = l;
@@ -1476,11 +1487,6 @@ $("pauseBtn").addEventListener("click", togglePause);
 $("rotateBtn").addEventListener("click", () => {
   G.manualRotDeg = (G.manualRotDeg + 60) % 360;
   draw();
-});
-$("langBtn").addEventListener("click", () => {
-  G.english = !G.english;
-  localStorage.setItem("english", G.english ? "1" : "0");
-  updateUI();
 });
 $("modeBtn").addEventListener("click", showMode);
 $("newBtn").addEventListener("click", confirmNewGame);

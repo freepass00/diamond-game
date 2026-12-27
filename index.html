@@ -781,9 +781,14 @@ class MqttWs {
   }
   start() {
     this.closed = false;
-    this.connect(["wss://broker.hivemq.com:8884/mqtt",
-                  "wss://broker.emqx.io:8084/mqtt",
-                  "wss://test.mosquitto.org:8081/mqtt"], 0);
+    const fallback = ["wss://broker.hivemq.com:8884/mqtt",
+                      "wss://broker.emqx.io:8084/mqtt",
+                      "wss://test.mosquitto.org:8081/mqtt"];
+    fetch("brokers.json", { cache: "no-store" })
+      .then(r => r.json())
+      .then(j => this.connect(
+        Array.isArray(j.web) && j.web.length ? j.web : fallback, 0))
+      .catch(() => this.connect(fallback, 0));
   }
   connect(urls, idx) {
     if (this.closed) return;
@@ -1472,7 +1477,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.9.0", "Version 1.9.0") + "</div>"
+    + tr("버전 1.9.1", "Version 1.9.1") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

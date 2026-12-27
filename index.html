@@ -672,6 +672,9 @@ function sendSync(type) {
                   G.timeLimitSec, G.winnerColor || 0, G.undoCount || 0,
                   G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs), G.lastMover || 0, G.showHints ? 1 : 0].join("~"));
 }
+setInterval(() => {
+  if (G.online && G.isHost && G.started && !G.waitingOpponent && !G.gameOver) sendSync("SYNC");
+}, 5000);
 function parsePt(s) {
   if (!s) return null;
   const a = s.split(",");
@@ -714,6 +717,10 @@ function onOnlineMessage(msg) {
     return;
   }
   if (f.length < 8) return;
+  if (f[1] === "SYNC") {
+    const remoteMoves = parseInt((f[4] || "").split(";")[1], 10) || 0;
+    if (remoteMoves < G.moveCount) return;
+  }
   G.applyingRemote = true;
   G.swapHomes = f[2] === "1";
   G.pieceCount = parseInt(f[3], 10) || 15;
@@ -1515,7 +1522,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.0.5", "Version 2.0.5") + "</div>"
+    + tr("버전 2.0.6", "Version 2.0.6") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

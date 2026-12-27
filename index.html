@@ -136,6 +136,7 @@ const G = {
   orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
   moveSound: localStorage.getItem("moveSound") !== "0",
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
+  animSpeed: parseInt(localStorage.getItem("animSpeed") || "0", 10),
   onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0,
   keepScreenOn: true,
   invalidMark: null, invalidUntil: 0,
@@ -379,7 +380,7 @@ function legalPath(color, from, to) {
 }
 function startAnim(color, path) {
   if (!G.moveAnim || !path || path.length < 2) { G.anim = null; return; }
-  G.anim = {color, path, start: performance.now(), segMs: 240, sounded: 0};
+  G.anim = {color, path, start: performance.now(), segMs: G.animSpeed === 1 ? 520 : 320, sounded: 0};
   const step = () => {
     if (!G.anim) return;
     const el = performance.now() - G.anim.start;
@@ -1183,7 +1184,8 @@ function draw() {
     const el = performance.now() - G.anim.start;
     const segF = Math.min(el / G.anim.segMs, G.anim.path.length - 1);
     const seg = Math.min(Math.floor(segF), G.anim.path.length - 2);
-    const fr = segF - seg;
+    let fr = segF - seg;
+    fr = fr < 0.5 ? 2 * fr * fr : 1 - Math.pow(-2 * fr + 2, 2) / 2;
     const a = ptXY(G.anim.path[seg], g), b = ptXY(G.anim.path[seg + 1], g);
     const x = a.x + (b.x - a.x) * fr;
     const y = a.y + (b.y - a.y) * fr - Math.sin(fr * Math.PI) * sp * 0.35;
@@ -1615,6 +1617,13 @@ function showSettings() {
     + '<button class="' + (!G.moveAnim ? "sel" : "") + '" onclick="setMoveAnim(false)">'
     + tr("끄기", "Off") + "</button>"
     + "</div>"
+    + '<div class="secttl">' + tr("🐢 애니메이션 속도", "🐢 Animation Speed") + "</div>"
+    + '<div class="chiprow">'
+    + '<button class="' + (G.animSpeed === 0 ? "sel" : "") + '" onclick="setAnimSpeed(0)">'
+    + tr("보통", "Normal") + "</button>"
+    + '<button class="' + (G.animSpeed === 1 ? "sel" : "") + '" onclick="setAnimSpeed(1)">'
+    + tr("느리게", "Slow") + "</button>"
+    + "</div>"
     + '<div class="secttl">' + tr("🔄 화면 방향", "🔄 Screen Orientation") + "</div>"
     + '<div class="chiprow">'
     + [0, 1, 2].map(l => '<button class="' + (G.orientationMode === l ? "sel" : "")
@@ -1628,7 +1637,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.1.0", "Version 2.1.0") + "</div>"
+    + tr("버전 2.1.1", "Version 2.1.1") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1657,6 +1666,11 @@ function setMoveSound(v) {
 function setMoveAnim(v) {
   G.moveAnim = v;
   localStorage.setItem("moveAnim", v ? "1" : "0");
+  showSettings();
+}
+function setAnimSpeed(v) {
+  G.animSpeed = v;
+  localStorage.setItem("animSpeed", String(v));
   showSettings();
 }
 function setOrientation(v) {

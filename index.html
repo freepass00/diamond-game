@@ -136,6 +136,7 @@ const G = {
   orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
   moveSound: localStorage.getItem("moveSound") !== "0",
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
+  view3d: localStorage.getItem("view3d") !== "0",
   animSegMs: parseInt(localStorage.getItem("animSegMs") || "380", 10),
   onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0, displayRotDeg: 0,
   keepScreenOn: true,
@@ -1083,7 +1084,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, g.w, g.h);
   ctx.translate(g.cx + panX, g.cy + panY);
-  ctx.scale(zoom, zoom);
+  ctx.scale(zoom, zoom * (G.view3d ? 0.82 : 1));
   ctx.rotate(boardRotationDeg() * Math.PI / 180);
   ctx.translate(-g.cx, -g.cy);
   const sp = g.spacing;
@@ -1213,12 +1214,26 @@ function draw() {
     const [q, r] = k.split(",").map(Number);
     const pt = ptXY({q, r}, g);
     const rad = sp * 0.40;
+    const base = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7";
+    const dark = color === RED ? "#8f2418" : color === YELLOW ? "#9c6f00" : "#173a82";
+    const lift = G.view3d ? sp * 0.30 : 0;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y + sp * 0.07, rad, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
+    ctx.ellipse(pt.x, pt.y + sp * 0.10, rad * 1.05, rad * 0.55, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
+    if (G.view3d) {
+      ctx.fillStyle = dark;
+      ctx.fillRect(pt.x - rad, pt.y - lift, rad * 2, lift);
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y, rad, rad * 0.82, 0, 0, Math.PI);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
-    ctx.fillStyle = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7"; ctx.fill();
+    ctx.arc(pt.x, pt.y - lift, rad, 0, Math.PI * 2);
+    const grad = ctx.createRadialGradient(pt.x - rad * 0.35, pt.y - lift - rad * 0.4, rad * 0.1, pt.x, pt.y - lift, rad);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.25, base);
+    grad.addColorStop(1, dark);
+    ctx.fillStyle = G.view3d ? grad : base; ctx.fill();
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = sp * 0.06; ctx.stroke();
     ctx.beginPath();
     ctx.arc(pt.x - rad * 0.32, pt.y - rad * 0.36, rad * 0.22, 0, Math.PI * 2);
@@ -1355,7 +1370,7 @@ canvas.addEventListener("click", e => {
 function tapAt(x, y) {
   const g = boardGeom();
   let bx = g.cx + (x - g.cx - panX) / zoom;
-  let by = g.cy + (y - g.cy - panY) / zoom;
+  let by = g.cy + (y - g.cy - panY) / (zoom * (G.view3d ? 0.82 : 1));
   const rotDeg = boardRotationDeg();
   if (rotDeg !== 0) {
     const a = -rotDeg * Math.PI / 180;
@@ -1671,6 +1686,13 @@ function showSettings() {
     + "<span>" + tr("빠름", "Fast") + "</span>"
     + '<input type="range" min="200" max="700" step="20" value="' + G.animSegMs + '" style="flex:1" oninput="setAnimSegMs(this.value)">'
     + "<span>" + tr("느림", "Slow") + "</span></div>"
+    + '<div class="secttl">' + tr("🧊 입체 보기", "🧊 3D View") + "</div>"
+    + '<div class="chiprow">'
+    + '<button class="' + (G.view3d ? "sel" : "") + '" onclick="setView3d(true)">'
+    + tr("켜기", "On") + "</button>"
+    + '<button class="' + (!G.view3d ? "sel" : "") + '" onclick="setView3d(false)">'
+    + tr("끄기", "Off") + "</button>"
+    + "</div>"
     + '<div class="secttl">' + tr("🔄 화면 방향", "🔄 Screen Orientation") + "</div>"
     + '<div class="chiprow">'
     + [0, 1, 2].map(l => '<button class="' + (G.orientationMode === l ? "sel" : "")
@@ -1684,7 +1706,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.3.0", "Version 2.3.0") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.4.0", "Version 2.4.0") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1720,6 +1742,12 @@ function setAnimSegMs(v) {
   localStorage.setItem("animSegMs", String(G.animSegMs));
   const el = document.getElementById("animSpeedVal");
   if (el) el.textContent = (G.animSegMs / 1000).toFixed(2) + tr("초/칸", "s/step");
+}
+function setView3d(v) {
+  G.view3d = v;
+  localStorage.setItem("view3d", v ? "1" : "0");
+  showSettings();
+  draw();
 }
 function setOrientation(v) {
   G.orientationMode = v;

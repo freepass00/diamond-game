@@ -380,7 +380,7 @@ function legalPath(color, from, to) {
 }
 function startAnim(color, path) {
   if (!G.moveAnim || !path || path.length < 2) { G.anim = null; return; }
-  G.anim = {color, path, start: performance.now(), segMs: G.animSpeed === 1 ? 520 : 320, sounded: 0};
+  G.anim = {color, path, start: performance.now(), segMs: G.animSpeed === 1 ? 520 : G.animSpeed === 2 ? 200 : 320, sounded: 0};
   const step = () => {
     if (!G.anim) return;
     const el = performance.now() - G.anim.start;
@@ -1623,6 +1623,8 @@ function showSettings() {
     + tr("보통", "Normal") + "</button>"
     + '<button class="' + (G.animSpeed === 1 ? "sel" : "") + '" onclick="setAnimSpeed(1)">'
     + tr("느리게", "Slow") + "</button>"
+    + '<button class="' + (G.animSpeed === 2 ? "sel" : "") + '" onclick="setAnimSpeed(2)">'
+    + tr("빠르게", "Fast") + "</button>"
     + "</div>"
     + '<div class="secttl">' + tr("🔄 화면 방향", "🔄 Screen Orientation") + "</div>"
     + '<div class="chiprow">'
@@ -1637,7 +1639,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.1.1", "Version 2.1.1") + "</div>"
+    + tr("버전 2.1.2", "Version 2.1.2") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

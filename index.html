@@ -1452,12 +1452,29 @@ function showOnline(three) {
     + '<div class="note">' + (G.onlineThree
         ? tr("두 명이 방 번호로 참가하면 시작합니다. 먼저 참가한 사람이 🔵 파랑, 다음 사람이 🟡 노랑입니다.",
              "The game starts when two guests join. First guest is 🔵 Blue, second is 🟡 Yellow.")
-        : tr("방을 만들 때는 먼저 대전 방식에서 원하는 방식을 한 번 선택한 뒤 온라인을 고르면 그 방식으로 시작합니다.",
-             "Tip: pick a match type first, then choose Online to host with that type."))
+        : tr("방 만들기를 누르면 게임 종류를 고를 수 있습니다.",
+             "Tap Create Room to choose the game type."))
       + "</div>");
 }
 function createRoom() {
-  if (G.onlineThree) { G.threePlayer = true; G.swapHomes = false; G.pieceCount = 15; }
+  if (!G.onlineThree) {
+    openSheet("<h2>" + tr("대전 방식 선택", "Choose Match Type") + "</h2>"
+      + cardHtml("🔴", tr("2인 · 같은 색 반대편으로 이동", "2 Players · Same Colour Across"),
+          tr("말 15개", "15 pieces"), !G.swapHomes && G.pieceCount === 15,
+          "createRoomType(false,15)")
+      + cardHtml("🟡", tr("2인 · 노란색 위아래 집 바꾸기", "2 Players · Yellow Home Swap"),
+          tr("말 15개", "15 pieces"), G.swapHomes && G.pieceCount === 15,
+          "createRoomType(true,15)")
+      + cardHtml("🟡", tr("2인 · 노란색 위아래 집 바꾸기", "2 Players · Yellow Home Swap"),
+          tr("말 17개", "17 pieces"), G.swapHomes && G.pieceCount === 17,
+          "createRoomType(true,17)"));
+    return;
+  }
+  createRoomType(false, 15);
+}
+function createRoomType(swap, count) {
+  G.threePlayer = G.onlineThree;
+  G.swapHomes = swap; G.pieceCount = count;
   G.roomCode = String(Math.floor(100000 + Math.random() * 900000));
   closeSheet();
   startOnline(true);
@@ -1522,7 +1539,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.0.6", "Version 2.0.6") + "</div>"
+    + tr("버전 2.0.7", "Version 2.0.7") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

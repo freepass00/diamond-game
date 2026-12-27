@@ -380,11 +380,15 @@ function legalPath(color, from, to) {
 }
 function startAnim(color, path) {
   if (!G.moveAnim || !path || path.length < 2) { G.anim = null; return; }
-  G.anim = {color, path, frame: 0,
+  G.anim = {color, path, frame: 0, lastTs: 0,
             segFrames: Math.max(6, Math.round(G.animSegMs / 16.7)), sounded: 0};
-  const step = () => {
+  const step = (ts) => {
     if (!G.anim) return;
-    G.anim.frame++;
+    if (G.anim.lastTs) {
+      const delta = (ts - G.anim.lastTs) / 16.7;
+      G.anim.frame += Math.min(Math.max(delta, 0.5), 2.5);
+    } else G.anim.frame += 1;
+    G.anim.lastTs = ts;
     const seg = Math.floor(G.anim.frame / G.anim.segFrames);
     if (seg > G.anim.sounded && seg < G.anim.path.length - 1) {
       G.anim.sounded = seg;
@@ -1636,7 +1640,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.2.1", "Version 2.2.1") + "</div>"
+    + tr("버전 2.2.2", "Version 2.2.2") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

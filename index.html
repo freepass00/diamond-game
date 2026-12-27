@@ -1130,6 +1130,14 @@ function drawPawn(x, y, rad, color) {
   ctx.beginPath();
   ctx.ellipse(x - rad * 0.28, y - h - rad * 0.18, rad * 0.14, rad * 0.20, -0.4, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+  if (G.gfxHigh) {
+    ctx.beginPath();
+    ctx.ellipse(x - rad * 0.38, y - h * 0.55, rad * 0.16, h * 0.38, 0.12, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + rad * 0.42, y - h * 0.30, rad * 0.12, h * 0.22, -0.12, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.fill();
+  }
   ctx.restore();
 }
 function draw() {
@@ -1158,17 +1166,29 @@ function draw() {
     wood.addColorStop(0.5, "#c48a4a");
     wood.addColorStop(1, "#a96f35");
     ctx.fillStyle = wood; ctx.fill();
-    ctx.save(); ctx.clip();
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (60 * i - 90) * Math.PI / 180;
+      const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.clip();
     ctx.strokeStyle = "rgba(120,72,30,.25)"; ctx.lineWidth = 1;
     for (let i = -14; i <= 14; i++) {
       ctx.beginPath();
       ctx.moveTo(g.cx - R, g.cy + i * sp * 0.55);
-      ctx.bezierCurveTo(g.cx - R / 2, g.cy + i * sp * 0.55 + sp * 0.2,
-                        g.cx + R / 2, g.cy + i * sp * 0.55 - sp * 0.2,
-                        g.cx + R, g.cy + i * sp * 0.55);
+      ctx.lineTo(g.cx + R, g.cy + i * sp * 0.55 + sp * 0.15);
       ctx.stroke();
     }
     ctx.restore();
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (60 * i - 90) * Math.PI / 180;
+      const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
     ctx.strokeStyle = "#ffe0a0"; ctx.lineWidth = 3; ctx.stroke();
   } else {
     ctx.fillStyle = "#ffffff"; ctx.fill();
@@ -1776,7 +1796,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.4", "Version 2.6.4") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.5", "Version 2.6.5") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

@@ -1267,11 +1267,14 @@ function updateBanner() {
   if (G.gameOver) {
     title = "🏆  " + G.winnerMessage;
     colors = ["#d4a121", "#a1700f"];
+  } else if (G.online && G.waitingOpponent) {
+    title = tr("🌐  상대를 기다리는 중이에요", "🌐  Waiting for opponent");
+    colors = ["#786e63", "#57504a"];
   } else if (G.paused) {
     title = G.started ? tr("⏸  잠시 멈춤", "⏸  Paused")
                       : tr("▶  시작하려면 ▶ 버튼을 누르세요", "▶  Press ▶ to start");
     colors = ["#827666", "#61584a"];
-  } else if (G.online && G.waitingOpponent) {
+  } else if (false) {
     title = tr("🌐  상대를 기다리는 중이에요", "🌐  Waiting for opponent");
     colors = ["#786e63", "#57504a"];
   } else if (G.turn === YELLOW) {
@@ -1308,6 +1311,8 @@ function updateBanner() {
       sub = tr("방 ", "Room ") + G.roomCode + " · " + tr("나는 ", "You are ")
           + (G.myColor === RED ? tr("빨간 말", "Red")
              : G.myColor === YELLOW ? tr("노란 말", "Yellow") : tr("파란 말", "Blue"))
+          + " · " + (G.waitingOpponent ? tr("상대 대기 중", "waiting")
+                                       : tr("상대 입장 ✓", "joined ✓"))
           + "  ·  " + sub;
     }
     if (G.timeLimitSec > 0 && G.turnDeadlineAt && !G.paused) {
@@ -1509,7 +1514,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.0.0", "Version 2.0.0") + "</div>"
+    + tr("버전 2.0.1", "Version 2.0.1") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

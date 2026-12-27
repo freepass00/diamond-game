@@ -772,6 +772,9 @@ function onOnlineMessage(msg) {
 class MqttWs {
   constructor(roomCode, myId) {
     this.topic = "yeongwoo-diamond-game/" + roomCode;
+    this.roomCode = roomCode;
+    this.relayMode = false;
+    this.relaySince = 0;
     this.myId = myId;
     this.closed = false;
     this.connected = false;
@@ -784,7 +787,7 @@ class MqttWs {
     const fallback = ["wss://broker.hivemq.com:8884/mqtt",
                       "wss://broker.emqx.io:8084/mqtt",
                       "wss://test.mosquitto.org:8081/mqtt"];
-    fetch("brokers.json", { cache: "no-store" })
+    fetch("https://freepassid.mycafe24.com/diamond/brokers.json", { cache: "no-store" })
       .then(r => r.json())
       .then(j => this.connect(
         Array.isArray(j.web) && j.web.length ? j.web : fallback, 0))
@@ -793,7 +796,7 @@ class MqttWs {
   connect(urls, idx) {
     if (this.closed) return;
     if (idx >= urls.length) {
-      setTimeout(() => this.connect(urls, 0), 5000);
+      this.startRelay();
       return;
     }
     let ws;
@@ -857,8 +860,36 @@ class MqttWs {
     body[2 + t.length] = 0;
     this.send(this.packet(0x82, body));
   }
+  startRelay() {
+    if (this.closed || this.relayMode) return;
+    this.relayMode = true;
+    this.connected = true;
+    this.relaySince = 0;
+    if (this.onConnected) this.onConnected();
+    const poll = () => {
+      if (this.closed || !this.relayMode) return;
+      fetch("https://freepassid.mycafe24.com/diamond/relay.php?room="
+          + this.roomCode + "&since=" + this.relaySince, { cache: "no-store" })
+        .then(r => r.json())
+        .then(j => {
+          this.relaySince = j.next;
+          (j.messages || []).forEach(m => { if (this.onMessage) this.onMessage(m); });
+        })
+        .catch(() => {})
+        .finally(() => { if (!this.closed) setTimeout(poll, 1000); });
+    };
+    poll();
+  }
   publish(msg) {
     if (!this.connected) return;
+    if (this.relayMode) {
+      fetch("https://freepassid.mycafe24.com/diamond/relay.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "room=" + this.roomCode + "&msg=" + encodeURIComponent(msg)
+      }).catch(() => {});
+      return;
+    }
     const t = this.mqttString(this.topic);
     const payload = new TextEncoder().encode(msg);
     const body = new Uint8Array(t.length + payload.length);
@@ -868,6 +899,7 @@ class MqttWs {
   close() {
     this.closed = true;
     this.connected = false;
+    this.relayMode = false;
     if (this.pingTimer) clearInterval(this.pingTimer);
     if (this.ws) { try { this.ws.close(); } catch (e) {} }
   }
@@ -1477,7 +1509,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.9.1", "Version 1.9.1") + "</div>"
+    + tr("버전 2.0.0", "Version 2.0.0") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

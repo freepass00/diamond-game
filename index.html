@@ -1088,7 +1088,7 @@ function drawPawn(x, y, rad, color) {
   const base = color === RED ? "#d93b2b" : color === YELLOW ? "#f5b000" : "#2457c7";
   const dark = color === RED ? "#8f2418" : color === YELLOW ? "#9c6f00" : "#173a82";
   const light = color === RED ? "#ff8a75" : color === YELLOW ? "#ffe08a" : "#7aa2ff";
-  const h = rad * 1.9;
+  const h = rad * 1.35;
   ctx.beginPath();
   ctx.ellipse(x, y + rad * 0.25, rad * 1.05, rad * 0.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
@@ -1769,7 +1769,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.1", "Version 2.6.1") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.2", "Version 2.6.2") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

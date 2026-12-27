@@ -20,12 +20,6 @@
     user-select:none; -webkit-user-select:none;
   }
   header { text-align:center; }
-  #controls { display:flex; gap:6px; margin-top:6px; }
-  #controls button { height:46px; font-size:14px; }
-  #settingsBtn { flex:1; }
-  #pauseBtn { flex:1.35; height:50px; font-size:17px; background:linear-gradient(#ffe6aa,#f8cd6e); border-color:#c48414; }
-  #rotateBtn { flex:1.2; }
-  #langBtn { flex:.7; }
   .titlebox { flex:1; text-align:center; min-width:0; }
   #title { font-size:25px; font-weight:800; color:#5c3312; white-space:nowrap;
            text-shadow:1px 2px 2px rgba(161,110,41,.45); line-height:1.15; }
@@ -1208,8 +1202,8 @@ function updateUI() {
   $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
   $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
   $("pauseBtn").textContent = G.paused ? tr("▶  시작", "▶  Start") : tr("❚❚  멈춤", "❚❚  Pause");
-  $("settingsBtn").textContent = tr("⚙ 설정", "⚙ Settings");
-  $("rotateBtn").textContent = tr("⟳ 판 돌리기", "⟳ Rotate");
+  $("settingsBtn").textContent = tr("⚙  설정", "⚙  Settings");
+  $("rotateBtn").textContent = tr("🔄  판 돌리기", "🔄  Rotate");
   $("modeBtn").textContent = tr("🎮  대전 방식", "🎮  Match Type");
   $("newBtn").textContent = tr("✨  새 게임", "✨  New Game");
   $("undoBtn").textContent = tr("↩️  무르기", "↩️  Undo");
@@ -1396,7 +1390,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.7.2", "Version 1.7.2") + "</div>"
+    + tr("버전 1.7.3", "Version 1.7.3") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

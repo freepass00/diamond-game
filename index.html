@@ -639,6 +639,8 @@ function stopOnline() {
 }
 function sendSync(type) {
   if (!G.mqtt) return;
+  const remainMs = G.paused ? G.pauseRemaining
+    : G.turnDeadlineAt ? Math.max(0, G.turnDeadlineAt - Date.now()) : 0;
   const lf = G.lastFrom ? G.lastFrom.q + "," + G.lastFrom.r : "";
   const lt = G.lastTo ? G.lastTo.q + "," + G.lastTo.r : "";
   G.mqtt.publish([G.myId, type, G.swapHomes ? 1 : 0, G.pieceCount,
@@ -646,7 +648,7 @@ function sendSync(type) {
                   G.onlineThree ? 1 : 0, G.pendingAssign,
                   G.waitingOpponent ? 1 : 0, G.rosterJoined,
                   G.timeLimitSec, G.winnerColor || 0, G.undoCount || 0,
-                  G.paused ? 1 : 0, G.started ? 1 : 0].join("~"));
+                  G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs)].join("~"));
 }
 function parsePt(s) {
   if (!s) return null;
@@ -713,6 +715,13 @@ function onOnlineMessage(msg) {
     G.started = f[16] === "1";
     if (remotePaused && !G.paused) pauseGame();
     else if (!remotePaused && G.paused) resumeGame();
+    if (f.length > 17 && G.timeLimitSec > 0) {
+      const remain = parseInt(f[17], 10) || 0;
+      if (remain > 0) {
+        if (G.paused) G.pauseRemaining = remain;
+        else G.turnDeadlineAt = Date.now() + remain;
+      }
+    }
   }
   G.applyingRemote = false;
   if (f[1] === "STATE" && G.lastFrom && G.lastTo) {
@@ -1427,7 +1436,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 1.8.3", "Version 1.8.3") + "</div>"
+    + tr("버전 1.8.4", "Version 1.8.4") + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

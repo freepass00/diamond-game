@@ -137,6 +137,7 @@ const G = {
   moveSound: localStorage.getItem("moveSound") !== "0",
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
   view3d: localStorage.getItem("view3d") !== "0",
+  gfxHigh: localStorage.getItem("gfxHigh") === "1",
   animSegMs: parseInt(localStorage.getItem("animSegMs") || "380", 10),
   onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0, displayRotDeg: 0,
   keepScreenOn: true,
@@ -1098,8 +1099,28 @@ function draw() {
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.closePath();
-  ctx.fillStyle = "#ffffff"; ctx.fill();
-  ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; ctx.stroke();
+  if (G.gfxHigh) {
+    const wood = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
+    wood.addColorStop(0, "#d9a45c");
+    wood.addColorStop(0.5, "#c48a4a");
+    wood.addColorStop(1, "#a96f35");
+    ctx.fillStyle = wood; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = "rgba(120,72,30,.25)"; ctx.lineWidth = 1;
+    for (let i = -14; i <= 14; i++) {
+      ctx.beginPath();
+      ctx.moveTo(g.cx - R, g.cy + i * sp * 0.55);
+      ctx.bezierCurveTo(g.cx - R / 2, g.cy + i * sp * 0.55 + sp * 0.2,
+                        g.cx + R / 2, g.cy + i * sp * 0.55 - sp * 0.2,
+                        g.cx + R, g.cy + i * sp * 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#ffe0a0"; ctx.lineWidth = 3; ctx.stroke();
+  } else {
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; ctx.stroke();
+  }
 
   // White centre
   const centre = [{q:0,r:-4},{q:4,r:-4},{q:4,r:0},{q:0,r:4},{q:-4,r:4},{q:-4,r:0}];
@@ -1109,7 +1130,7 @@ function draw() {
     if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
   });
   ctx.closePath();
-  ctx.fillStyle = "#fffdf7"; ctx.fill();
+  ctx.fillStyle = G.gfxHigh ? "#f6e8cd" : "#fffdf7"; ctx.fill();
 
   // Camps
   campTriangles.forEach((tri, i) => {
@@ -1148,10 +1169,10 @@ function draw() {
     const pt = ptXY(p, g);
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, sp * 0.17, 0, Math.PI * 2);
-    ctx.fillStyle = "#695c4a"; ctx.fill();
+    ctx.fillStyle = G.gfxHigh ? "#5a3c23" : "#695c4a"; ctx.fill();
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, sp * 0.11, 0, Math.PI * 2);
-    ctx.fillStyle = "#453d30"; ctx.fill();
+    ctx.arc(pt.x, pt.y + (G.gfxHigh ? sp * 0.03 : 0), sp * 0.11, 0, Math.PI * 2);
+    ctx.fillStyle = G.gfxHigh ? "#38220f" : "#453d30"; ctx.fill();
   }
 
   // Last move
@@ -1693,6 +1714,13 @@ function showSettings() {
     + '<button class="' + (!G.view3d ? "sel" : "") + '" onclick="setView3d(false)">'
     + tr("끄기", "Off") + "</button>"
     + "</div>"
+    + '<div class="secttl">' + tr("🎨 그래픽 품질", "🎨 Graphics Quality") + "</div>"
+    + '<div class="chiprow">'
+    + '<button class="' + (!G.gfxHigh ? "sel" : "") + '" onclick="setGfxHigh(false)">'
+    + tr("보통", "Normal") + "</button>"
+    + '<button class="' + (G.gfxHigh ? "sel" : "") + '" onclick="setGfxHigh(true)">'
+    + tr("고급", "High") + "</button>"
+    + "</div>"
     + '<div class="secttl">' + tr("🔄 화면 방향", "🔄 Screen Orientation") + "</div>"
     + '<div class="chiprow">'
     + [0, 1, 2].map(l => '<button class="' + (G.orientationMode === l ? "sel" : "")
@@ -1706,7 +1734,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.4.0", "Version 2.4.0") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.5.0", "Version 2.5.0") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1746,6 +1774,12 @@ function setAnimSegMs(v) {
 function setView3d(v) {
   G.view3d = v;
   localStorage.setItem("view3d", v ? "1" : "0");
+  showSettings();
+  draw();
+}
+function setGfxHigh(v) {
+  G.gfxHigh = v;
+  localStorage.setItem("gfxHigh", v ? "1" : "0");
   showSettings();
   draw();
 }

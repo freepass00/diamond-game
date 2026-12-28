@@ -1155,7 +1155,7 @@ function draw() {
       }
       ctx.closePath();
       ctx.fillStyle = (G.gfxHigh)
-        ? `rgb(${Math.round(222*f)},${Math.round(186*f)},${Math.round(140*f)})`
+        ? `rgb(${Math.round(238*f)},${Math.round(214*f)},${Math.round(178*f)})`
         : `rgb(${Math.round(210*f)},${Math.round(198*f)},${Math.round(178*f)})`;
       ctx.fill();
     }
@@ -1169,9 +1169,9 @@ function draw() {
   ctx.closePath();
   if (G.gfxHigh && G.view3d) {
     const plastic = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
-    plastic.addColorStop(0, "#f0d9b8");
-    plastic.addColorStop(0.55, "#e8c99e");
-    plastic.addColorStop(1, "#d9b47f");
+    plastic.addColorStop(0, "#f7e8cf");
+    plastic.addColorStop(0.55, "#f3debe");
+    plastic.addColorStop(1, "#e8cca2");
     ctx.fillStyle = plastic; ctx.fill();
     ctx.strokeStyle = "#c8a878"; ctx.lineWidth = 3; ctx.stroke();
     ctx.beginPath();
@@ -1757,24 +1757,24 @@ function showSettings() {
     + "</div>"
     + '<div class="secttl">' + tr("💡 갈 수 있는 길 힌트", "💡 Move Hints") + ((G.online && !G.isHost) ? tr(" (방장 설정)", " (host setting)") : "") + "</div>"
     + '<div class="chiprow">'
-    + '<button class="' + (G.showHints ? "sel" : "") + '" onclick="setHints(true)"' + ((G.online && !G.isHost) ? ' disabled style="opacity:.45"' : '') + '>'
-    + tr("보이기", "Show") + "</button>"
     + '<button class="' + (!G.showHints ? "sel" : "") + '" onclick="setHints(false)"' + ((G.online && !G.isHost) ? ' disabled style="opacity:.45"' : '') + '>'
     + tr("숨기기", "Hide") + "</button>"
+    + '<button class="' + (G.showHints ? "sel" : "") + '" onclick="setHints(true)"' + ((G.online && !G.isHost) ? ' disabled style="opacity:.45"' : '') + '>'
+    + tr("보이기", "Show") + "</button>"
     + "</div>"
     + '<div class="secttl">' + tr("🔊 효과음", "🔊 Sound Effects") + "</div>"
     + '<div class="chiprow">'
-    + '<button class="' + (G.moveSound ? "sel" : "") + '" onclick="setMoveSound(true)">'
-    + tr("켜기", "On") + "</button>"
     + '<button class="' + (!G.moveSound ? "sel" : "") + '" onclick="setMoveSound(false)">'
     + tr("끄기", "Off") + "</button>"
+    + '<button class="' + (G.moveSound ? "sel" : "") + '" onclick="setMoveSound(true)">'
+    + tr("켜기", "On") + "</button>"
     + "</div>"
     + '<div class="secttl">' + tr("🎬 이동 애니메이션", "🎬 Move Animation") + "</div>"
     + '<div class="chiprow">'
-    + '<button class="' + (G.moveAnim ? "sel" : "") + '" onclick="setMoveAnim(true)">'
-    + tr("켜기", "On") + "</button>"
     + '<button class="' + (!G.moveAnim ? "sel" : "") + '" onclick="setMoveAnim(false)">'
     + tr("끄기", "Off") + "</button>"
+    + '<button class="' + (G.moveAnim ? "sel" : "") + '" onclick="setMoveAnim(true)">'
+    + tr("켜기", "On") + "</button>"
     + "</div>"
     + '<div class="secttl">' + tr("🐢 애니메이션 속도", "🐢 Animation Speed")
     + ' <span id="animSpeedVal">' + (G.animSegMs / 1000).toFixed(2) + tr("초/칸", "s/step") + "</span></div>"
@@ -1809,7 +1809,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.14", "Version 2.6.14") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.15", "Version 2.6.15") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

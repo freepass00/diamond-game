@@ -312,16 +312,7 @@ function undo() {
   updateUI();
   if (G.online && !G.applyingRemote) sendSync("STATE");
 }
-function approveUndo() {
-  closeSheet();
-  if (G.history.length && (G.undoCount || 0) < 5) {
-    G.undoCount = (G.undoCount || 0) + 1;
-    decode(G.history.pop());
-    G.lastMover = 0; G.lastFrom = null; G.lastTo = null;
-    updateUI();
-    sendSync("STATE");
-  }
-}
+function approveUndo() { closeSheet(); sendSync("UNDO_OK"); }
 function declineUndo() { closeSheet(); sendSync("UNDO_NO"); }
 function onTap(p) {
   if (G.paused || G.gameOver || G.aiThinking) return;
@@ -768,7 +759,7 @@ function sendSync(type) {
                   G.onlineThree ? 1 : 0, G.pendingAssign,
                   G.waitingOpponent ? 1 : 0, G.rosterJoined,
                   G.timeLimitSec, G.winnerColor || 0, G.undoCount || 0,
-                  G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs), G.lastMover || 0, G.showHints ? 1 : 0].join("~"));
+                  G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs), G.lastMover || 0, G.showHints ? 1 : 0, Math.max(0, Date.now() - G.gameStartedAt)].join("~"));
 }
 setInterval(() => {
   if (G.online && G.isHost && G.started && !G.waitingOpponent && !G.gameOver) sendSync("SYNC");
@@ -808,6 +799,15 @@ function onOnlineMessage(msg) {
       + '<div class="dlgbtns"><button onclick="declineUndo()">'
       + tr("거절", "Decline") + '</button><button class="primary" onclick="approveUndo()">'
       + tr("승인", "Approve") + "</button></div>");
+    return;
+  }
+  if (f[1] === "UNDO_OK") {
+    if (G.history.length && (G.undoCount || 0) < 5) {
+      G.undoCount = (G.undoCount || 0) + 1;
+      decode(G.history.pop());
+      G.lastMover = 0; G.lastFrom = null; G.lastTo = null;
+      updateUI(); sendSync("STATE");
+    }
     return;
   }
   if (f[1] === "UNDO_NO") {
@@ -852,6 +852,7 @@ function onOnlineMessage(msg) {
   if (f.length > 14) G.undoCount = parseInt(f[14], 10) || 0;
   if (f.length > 18) G.lastMover = parseInt(f[18], 10) || 0;
   if (f.length > 19 && !G.isHost) G.showHints = f[19] === "1";
+  if (f.length > 20) { const el = parseInt(f[20], 10) || 0; if (el > 0) G.gameStartedAt = Date.now() - el; }
   if (f.length > 16) {
     const remotePaused = f[15] === "1";
     G.started = f[16] === "1";
@@ -1732,9 +1733,9 @@ function joinRoom() {
 function showSettings() {
   const limits = [0, 10, 15, 20, 25, 30];
   openSheet("<h2>" + tr("설정", "Settings") + "</h2>"
-    + '<div class="secttl">' + tr("⏱ 공격 제한시간", "⏱ Move Time Limit") + "</div>"
+    + '<div class="secttl">' + tr("⏱ 공격 제한시간", "⏱ Move Time Limit") + (G.online && !G.isHost ? tr(" (방장 설정)", " (host setting)") : "") + "</div>"
     + '<div class="chiprow">'
-    + limits.map(l => '<button class="' + (G.timeLimitSec === l ? "sel" : "")
+    + limits.map(l => '<button ' + (G.online && !G.isHost ? "disabled " : "") + 'class="' + (G.timeLimitSec === l ? "sel" : "")
         + '" onclick="setTimeLimit(' + l + ')">'
         + (l === 0 ? tr("없음", "Off") : l + tr("초", "s")) + "</button>").join("")
     + "</div>"
@@ -1799,7 +1800,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.25", "Version 2.6.25") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.26", "Version 2.6.26") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -1810,6 +1811,7 @@ function setLanguage(v) {
   updateUI();
 }
 function setTimeLimit(l) {
+  if (G.online && !G.isHost) return;
   G.timeLimitSec = l;
   if (l <= 0) { G.turnDeadlineAt = 0; G.timerTurnKey = ""; }
   localStorage.setItem("timeLimitSec", String(l));

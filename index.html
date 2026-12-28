@@ -1150,7 +1150,7 @@ function draw() {
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.fillStyle = G.gfxHigh ? "#c9c9c4" : "#b8a88f";
+      ctx.fillStyle = G.gfxHigh ? "#b99268" : "#b8a88f";
       ctx.fill();
     }
   }
@@ -1163,11 +1163,11 @@ function draw() {
   ctx.closePath();
   if (G.gfxHigh) {
     const plastic = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
-    plastic.addColorStop(0, "#ffffff");
-    plastic.addColorStop(0.55, "#f4f4f1");
-    plastic.addColorStop(1, "#e3e3de");
+    plastic.addColorStop(0, "#f0d9b8");
+    plastic.addColorStop(0.55, "#e8c99e");
+    plastic.addColorStop(1, "#d9b47f");
     ctx.fillStyle = plastic; ctx.fill();
-    ctx.strokeStyle = "#d4d4cf"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = "#c8a878"; ctx.lineWidth = 3; ctx.stroke();
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (60 * i - 90) * Math.PI / 180;
@@ -1175,7 +1175,7 @@ function draw() {
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.strokeStyle = "rgba(190,190,184,.65)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = "rgba(180,145,100,.65)"; ctx.lineWidth = 2; ctx.stroke();
   } else {
     ctx.fillStyle = "#ffffff"; ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; ctx.stroke();
@@ -1189,7 +1189,7 @@ function draw() {
     if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
   });
   ctx.closePath();
-  ctx.fillStyle = G.gfxHigh ? "#ffffff" : "#fffdf7"; ctx.fill();
+  ctx.fillStyle = G.gfxHigh ? "#fcf4e6" : "#fffdf7"; ctx.fill();
 
   // Camps
   campTriangles.forEach((tri, i) => {

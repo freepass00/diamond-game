@@ -1146,7 +1146,7 @@ function draw() {
     for (let step = 10; step > 0; step--) {
       const off = sp * 0.055 * step;
       const dx = Math.sin(rot) * off / 0.82, dy = Math.cos(rot) * off / 0.82;
-      const f = 0.58 + 0.42 * (10 - step) / 10;
+      const f = 0.78 + 0.22 * (10 - step) / 10;
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (60 * i - 90) * Math.PI / 180;
@@ -1184,7 +1184,7 @@ function draw() {
     ctx.strokeStyle = "rgba(180,145,100,.65)"; ctx.lineWidth = 2; ctx.stroke();
   } else {
     ctx.fillStyle = "#ffffff"; ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = "#cdcdc8"; ctx.lineWidth = 1; ctx.stroke();
   }
 
   // White centre
@@ -1809,7 +1809,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.15", "Version 2.6.15") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.16", "Version 2.6.16") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

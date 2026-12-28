@@ -264,7 +264,7 @@ function newGame() {
   G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
   G.invalidMark = null; G.history = [];
   G.gameStartedAt = Date.now(); G.timerTurnKey = "";
-  G.paused = !G.started;
+  G.started = false; G.paused = true;
   refreshTurnTimer();
   updateUI();
   if (G.online && !G.applyingRemote) sendSync("NEW");
@@ -1801,7 +1801,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.27", "Version 2.6.27") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.28", "Version 2.6.28") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

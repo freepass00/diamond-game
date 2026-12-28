@@ -64,7 +64,7 @@
   /* 큰 글씨 차례 안내: 항상 한 줄 고정 높이. 좁은 화면에서는 글자가 조금 작아지고, 그래도 넘치면 말줄임한다. */
   #bannerTitle { height:20px; line-height:20px; font-size:clamp(15px,4.8vw,18px); font-weight:800;
                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  /* 작은 정보 그리드: 1행 모드/도착, 2행 이동·경과·제한시간/승률, 3행 방번호·색별 이름/무르기.
+  /* 작은 정보 그리드: 1행 모드/도착, 2행 [제한]·이동·경과/승률, 3행 [방번호]·색별 이름/무르기.
      두 열 너비를 같게, 행 높이를 고정하고 칸 간격을 바짝 줄여 내용이 없어도
      같은 자리에 같은 높이로 남고 보드를 가리지 않는다. */
   #bannerGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -72,8 +72,21 @@
                 font-size:clamp(10.5px,2.9vw,12px); letter-spacing:-0.4px; }
   .bannerCell { min-width:0; height:18px; line-height:18px; padding:0 2px; border-radius:7px;
                 background:rgba(255,255,255,.16); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  /* 도착·승률·무르기 칸은 글자가 길어 조금만 작게 표시한다. */
-  .bannerCell.progress { font-size:0.94em; white-space:pre; font-family:ui-monospace, Menlo, Consolas, monospace; } /* 오른쪽 칸 공 세로 정렬 */
+  /* 도착·승률·무르기(오른쪽 세 줄)는 라벨 열 + 빨강·파랑·노랑 열을 고정 너비 격자로 나눈다.
+     글꼴·이모지 너비와 상관없이 세 줄의 빨강 공, 파랑 공, 노랑 공이 각각 정확히 세로로 맞는다. */
+  .bannerCell.progress { display:grid; grid-template-columns:3.25em repeat(3, minmax(0,1fr));
+                         align-items:center; column-gap:1px; padding:0 4px;
+                         font-size:0.94em; font-variant-numeric:tabular-nums; text-align:left; }
+  /* 오른쪽 칸 라벨(도착/승률/무르기): 고정 열 안에서 한 줄로 표시한다. */
+  .progLabel { white-space:nowrap; overflow:hidden; }
+  /* 색상 한 묶음: 공 열 너비를 고정해 값 시작 위치도 세 줄이 같게 맞춘다. */
+  .progGroup { display:grid; grid-template-columns:1.3em minmax(0,1fr); align-items:center; min-width:0; }
+  /* 색상 공: 고정 열 가운데에 놓아 세 줄 공 중심이 세로로 일치한다. */
+  .progBall { text-align:center; }
+  /* 색상 값(도착 수/승률/무르기 수): 공 오른쪽 고정 위치에서 시작한다. */
+  .progValue { white-space:nowrap; letter-spacing:-0.5px; }
+  /* 2줄·3줄 왼쪽 칸은 [제한]/[방번호]가 앞에 붙어 길어지므로 글자를 조금 줄여 잘림을 막는다. */
+  #cellMoveElapsed, #cellRoom { font-size:0.94em; letter-spacing:-0.6px; }
   /* 내용 없는 칸(오프라인의 방 칸 등)도 같은 높이로 자리만 유지한다. */
   .bannerCell.empty { background:rgba(255,255,255,.07); }
   #boardWrap { flex:1 1 auto; min-height:0; min-width:0; position:relative; }
@@ -129,11 +142,11 @@
 <div id="banner">
   <!-- 큰 글씨 차례 안내(별도 한 줄) -->
   <div id="bannerTitle"></div>
-  <!-- 작은 정보 고정 그리드(3행x2열): 1행 모드/도착, 2행 이동·경과·제한시간/승률, 3행 방번호·색별 이름/무르기 -->
+  <!-- 작은 정보 고정 그리드(3행x2열): 1행 모드/도착, 2행 [제한]·이동·경과/승률, 3행 [방번호]·색별 이름/무르기 -->
   <div id="bannerGrid">
     <div class="bannerCell" id="cellMode"></div>
     <div class="bannerCell progress" id="cellArrived"></div>
-    <div class="bannerCell progress" id="cellMoveElapsed"></div>
+    <div class="bannerCell" id="cellMoveElapsed"></div>
     <div class="bannerCell progress" id="cellWinRate"></div>
     <div class="bannerCell" id="cellRoom"></div>
     <div class="bannerCell progress" id="cellUndoTime"></div>
@@ -239,6 +252,8 @@ const G = {
   orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
   // [상세주석] 효과음 켜기 여부
   moveSound: localStorage.getItem("moveSound") !== "0",
+  // [상세주석] 음성알림 켜기 여부(기본 켜기, 효과음과 별개로 저장)
+  voiceAlert: localStorage.getItem("voiceAlert") !== "0",
   // [상세주석] 이동 애니메이션 켜기 여부
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
   // [상세주석] 입체 보기 켜기 여부
@@ -255,6 +270,8 @@ const G = {
   invalidMark: null, invalidUntil: 0,
   // [상세주석] 무르기를 위한 이전 상태 기록(스택)
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
+  // [상세주석] '서둘러요' 음성을 낸 차례 식별자와 이번 차례에 이미 냈는지 여부(차례마다 초기화)
+  hurryVoiceTurnKey: "", hurryVoiceSpoken: false,
   // [상세주석] 일시정지를 시작한 시각
   pauseStartedAt: 0, pauseRemaining: 0, applyingRemote: false,
   // [상세주석] 내 기기 식별자(내가 보낸 메시지 무시용)
@@ -270,6 +287,11 @@ function cleanName(s) {
   const c = String(s || "").replace(/[~,:;|<>&"'` \t\r\n]+/g, " ").trim().replace(/\s+/g, " ");
   // [상세주석] 설명 칸이 넘치지 않게 최대 12자로 제한한다
   return c.length > 12 ? c.slice(0, 12).trim() : c;
+}
+// [상세주석] 위쪽 왼쪽 칸 표시용 이름: 길면 앞 2글자만 잘라 보여준다(원본 이름·기록은 그대로 둔다)
+function shortDisplayName(n) {
+  // [상세주석] 공백을 빼고 글자 단위(유니코드 코드포인트)로 앞 두 글자만 남긴다
+  return Array.from(cleanName(n).replace(/ /g, "")).slice(0, 2).join("");
 }
 // [상세주석] 색상 번호를 색상 이름 문구로 바꾼다
 function colorName(c) {
@@ -366,7 +388,7 @@ function saveMatchRecord() {
   // [상세주석] 한 줄 기록: 날짜, 상대, 내 색상, 승/패, 이동 수, 경과 시간(탭 구분)
   const line = [date, opp, colorIcon(G.myColor) + " " + colorName(G.myColor),
     G.winnerColor === G.myColor ? tr("승", "Win") : tr("패", "Loss"),
-    G.moveCount + 1, elapsedText()].join("\t");
+    G.moveCount, elapsedText()].join("\t");
   // [상세주석] 기존 기록을 불러와 새 기록을 맨 앞에 붙이고 최근 100건만 유지한다
   const old = localStorage.getItem("matchRecords") || "";
   const lines = old ? old.split("\n") : [];
@@ -693,6 +715,8 @@ function newGame() {
   G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
   G.invalidMark = null; G.history = [];
   G.gameStartedAt = Date.now(); G.timerTurnKey = "";
+  // [상세주석] 새 게임에서는 '서둘러요' 음성 기록을 초기화해 첫 차례부터 다시 안내한다
+  G.hurryVoiceTurnKey = ""; G.hurryVoiceSpoken = false;
   G.started = false; G.paused = true;
   refreshTurnTimer();
   updateUI();
@@ -731,15 +755,21 @@ function decode(code) {
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer();
 }
-// [상세주석] 무르기 표시 문구 만들기(무르기 칸에 표시하므로 짧게)
-// [상세주석] 오른쪽 칸 공 세로 정렬용: 값을 3글자 고정 너비로 맞춘다(공백은 줄바꿈 없는 공백)
-function pad3(v) { return String(v).padEnd(3, "\u00a0"); }
-function undoText() {
+// [상세주석] 오른쪽 칸(도착·승률·무르기) 공통 HTML: 라벨 열과 빨강·파랑·노랑 열을 고정 격자로 만든다
+// [상세주석] 세 줄이 같은 열 너비를 쓰므로 빨강·파랑·노랑 공이 각각 정확히 세로로 정렬된다
+function progressCellHtml(label, values) {
+  // [상세주석] 라벨 한 칸 뒤에 색상별 공+값 묶음을 빨강·파랑·노랑 순서로 붙인다(값은 숫자·%·—뿐이라 안전하다)
+  return '<span class="progLabel">' + label + "</span>"
+    + [RED, BLUE, YELLOW].map((c, i) =>
+        '<span class="progGroup"><span class="progBall">' + colorIcon(c)
+        + '</span><span class="progValue">' + values[i] + "</span></span>").join("");
+}
+// [상세주석] 무르기 칸 HTML: 색상별 무르기 횟수(2인이면 노랑은 —)
+function undoCellHtml() {
   const c = G.undoCounts || [0,0,0,0];
-  // [상세주석] 온라인도 동기화되는 색상별 횟수를 모두 나란히 보여준다(아이콘 없이 '무르기' 글자로 표시)
-  // [상세주석] 도착·승률 줄과 공이 세로로 맞게 고정 너비 칸으로 적는다(2인이면 노랑은 —)
-  return tr("무르기 ", "Undo ") + "🔴" + pad3(c[RED]) + " 🔵" + pad3(c[BLUE])
-    + " 🟡" + pad3(G.threePlayer ? c[YELLOW] : "—");
+  // [상세주석] 도착·승률 줄과 같은 고정 열 격자로 적어 공이 세로로 맞게 한다
+  return progressCellHtml(tr("무르기", "Undo"),
+    [c[RED], c[BLUE], G.threePlayer ? c[YELLOW] : "—"]);
 }
 // [상세주석] 무르기 실행/요청 처리(온라인은 상대 승인 필요)
 function undo() {
@@ -951,6 +981,8 @@ function doMove(from, to) {
   const color = G.pieces.get(key(from)) || G.turn;
   G.pieces.delete(key(from));
   G.pieces.set(key(to), color);
+  // [상세주석] 실제로 말을 둔 순간에 이동 횟수를 1 늘린다(승리한 마지막 수도 포함, 시작 전은 0)
+  G.moveCount++;
   G.lastFrom = from; G.lastTo = to; G.lastMover = color;
   startAnim(color, path);
   G.selected = null; G.legal = new Set();
@@ -972,7 +1004,7 @@ function doMove(from, to) {
 }
 // [상세주석] 차례를 다음 사람으로 넘기고 타이머/온라인 동기화를 처리한다
 function endTurn() {
-  G.moveCount++;
+  // [상세주석] 차례만 넘길 뿐 이동 횟수는 늘리지 않는다(시간 초과로 넘긴 차례도 둔 수에 세지 않는다)
   G.turn = nextTurn(G.turn);
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer();
@@ -1022,19 +1054,19 @@ function arrivedPieces(color) {
   // [상세주석] 도착한 말 수를 돌려준다
   return arrived;
 }
-// [상세주석] 도착 칸 문구: 색상별 도착 숫자만 적고, 2인 대전의 노랑은 —로 표시한다
-function arrivedCellText() {
-  // [상세주석] 승률·무르기 줄과 공이 세로로 맞게 라벨 너비와 값 너비를 고정한다
-  return tr("도착　 ", "Goal ") + "🔴" + pad3(arrivedPieces(RED))
-    + " 🔵" + pad3(arrivedPieces(BLUE))
-    + " 🟡" + pad3(G.threePlayer ? arrivedPieces(YELLOW) : "—");
+// [상세주석] 도착 칸 HTML: 색상별 도착 숫자(2인 대전의 노랑은 —)
+function arrivedCellHtml() {
+  // [상세주석] 승률·무르기 줄과 같은 고정 열 격자로 적어 공이 세로로 맞게 한다
+  return progressCellHtml(tr("도착", "Goal"),
+    [arrivedPieces(RED), arrivedPieces(BLUE),
+     G.threePlayer ? arrivedPieces(YELLOW) : "—"]);
 }
-// [상세주석] 승률 칸 문구: 빨강·파랑·노랑 모두 적고, 2인 대전의 노랑은 —로 표시한다
-function winRateCellText(percents) {
-  // [상세주석] 도착·무르기 줄과 공이 세로로 맞게 라벨 너비와 값 너비를 고정한다
-  return tr("승률　 ", "Win  ") + "🔴" + pad3(percents[RED] + "%")
-    + " 🔵" + pad3(percents[BLUE] + "%")
-    + " 🟡" + pad3(G.threePlayer ? percents[YELLOW] + "%" : "—");
+// [상세주석] 승률 칸 HTML: 빨강·파랑·노랑 모두의 승률(2인 대전의 노랑은 —)
+function winRateCellHtml(percents) {
+  // [상세주석] 도착·무르기 줄과 같은 고정 열 격자로 적어 공이 세로로 맞게 한다
+  return progressCellHtml(tr("승률", "Win"),
+    [percents[RED] + "%", percents[BLUE] + "%",
+     G.threePlayer ? percents[YELLOW] + "%" : "—"]);
 }
 // [상세주석] 색상별 승률 추정치(퍼센트)를 색상 번호로 찾을 수 있게 돌려준다(모든 모드 공통)
 function progressPercents() {
@@ -1235,7 +1267,8 @@ function aiMove() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!bestFrom) {
     toast(tr("AI가 움직일 곳이 없어 차례를 넘겨요", "AI has no move and passes"));
-    G.moveCount++; G.turn = RED; G.timerTurnKey = "";
+    // [상세주석] 말을 두지 않고 차례만 넘기므로 이동 횟수는 늘리지 않는다
+    G.turn = RED; G.timerTurnKey = "";
     refreshTurnTimer(); updateUI();
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
@@ -1243,6 +1276,8 @@ function aiMove() {
   const aiPath = legalPath(bestFrom, bestTo);
   G.pieces.delete(key(bestFrom));
   G.pieces.set(key(bestTo), BLUE);
+  // [상세주석] AI가 실제로 둔 순간에 이동 횟수를 1 늘린다(승리한 마지막 수도 포함)
+  G.moveCount++;
   startAnim(BLUE, aiPath);
   playMoveSound(hexDist(bestFrom, bestTo) > 1);
   G.lastFrom = bestFrom; G.lastTo = bestTo;
@@ -1255,7 +1290,8 @@ function aiMove() {
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
-  G.moveCount++; G.turn = RED; G.timerTurnKey = "";
+  // [상세주석] 이동 횟수는 위에서 실제로 둔 순간에 이미 늘렸으므로 차례만 넘긴다
+  G.turn = RED; G.timerTurnKey = "";
   refreshTurnTimer(); updateUI();
 }
 
@@ -1312,12 +1348,58 @@ function refreshTurnTimer() {
     G.turnDeadlineAt = Date.now() + G.timeLimitSec * 1000;
   }
 }
+// [상세주석] 지금 이 기기에서 말을 둬야 하는 내 차례인지 검사한다
+function isMyTurn() {
+  // [상세주석] 온라인이면 상대 대기가 아니고 차례 색상이 내 색상일 때만 내 차례이다
+  if (G.online) return !G.waitingOpponent && G.turn === G.myColor;
+  // [상세주석] AI 대전이면 파란 AI 차례가 아닐 때가 내 차례이다
+  if (G.vsAi) return G.turn !== BLUE;
+  // [상세주석] 한 기기로 번갈아 두는 오프라인 대전에서는 지금 차례인 사람이 이 기기에서 둔다
+  return true;
+}
+// [상세주석] 내 차례 제한시간이 10초 미만으로 남으면 '서둘러요' 음성을 차례마다 한 번만 낸다
+function checkHurryVoice() {
+  // [상세주석] 지금 차례 식별자(차례 색상/이동 수/방 번호)를 만든다
+  const turnKey = G.turn + "/" + G.moveCount + "/" + (G.online ? G.roomCode : "");
+  // [상세주석] 차례가 바뀌면 음성 기록을 초기화한다(같은 차례의 온라인 동기화가 반복돼도 초기화되지 않는다)
+  if (turnKey !== G.hurryVoiceTurnKey) {
+    G.hurryVoiceTurnKey = turnKey;
+    G.hurryVoiceSpoken = false;
+  }
+  // [상세주석] 음성알림이 꺼져 있거나 이번 차례에 이미 냈으면 내지 않는다(효과음 설정과는 별개)
+  if (!G.voiceAlert || G.hurryVoiceSpoken) return;
+  // [상세주석] 시작 전·멈춤·종료·상대 대기 중에는 내지 않는다
+  if (!G.started || G.paused || G.gameOver || G.waitingOpponent) return;
+  // [상세주석] 제한시간이 없거나 마감 시각이 없으면 내지 않는다
+  if (G.timeLimitSec <= 0 || !G.turnDeadlineAt) return;
+  // [상세주석] 내 차례가 아니면 내지 않는다
+  if (!isMyTurn()) return;
+  // [상세주석] 남은 시간을 밀리초로 구한다
+  const remainMs = G.turnDeadlineAt - Date.now();
+  // [상세주석] 10초 이상 남았거나 이미 시간이 다 됐으면 내지 않는다
+  if (remainMs <= 0 || remainMs >= 10000) return;
+  // [상세주석] 음성 재생에 실패해도 같은 차례에 반복하지 않게 먼저 표시한다
+  G.hurryVoiceSpoken = true;
+  // [상세주석] 음성 합성을 지원하지 않는 브라우저에서도 게임이 멈추지 않게 감싼다
+  try {
+    // [상세주석] 음성 합성 기능이 없으면 조용히 마친다
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+    // [상세주석] 현재 언어에 맞는 '서둘러요' 음성 문장을 만든다
+    const utterance = new SpeechSynthesisUtterance(tr("서둘러요", "Hurry up"));
+    // [상세주석] 음성 언어를 현재 표시 언어에 맞춘다
+    utterance.lang = G.english ? "en-US" : "ko-KR";
+    // [상세주석] '서둘러요' 음성을 재생한다
+    window.speechSynthesis.speak(utterance);
+  } catch (e) {}
+}
 setInterval(() => {
   // [상세주석] 멈춤·종료 중에는 표시를 다시 그리지 않는다
   if (G.paused || G.gameOver) return;
   // [상세주석] 제한시간이 있을 때만 차례 타이머와 시간 초과를 검사한다
   if (G.timeLimitSec > 0) {
     refreshTurnTimer();
+    // [상세주석] 남은 시간이 10초 미만이면 '서둘러요' 음성 안내를 검사한다
+    checkHurryVoice();
     if (G.turnDeadlineAt && Date.now() >= G.turnDeadlineAt) { onTurnTimeout(); return; }
   }
   // [상세주석] 제한시간이 없어도 경과 시간 칸이 흐르도록 진행 중에는 배너를 갱신한다
@@ -2420,21 +2502,22 @@ function updateBanner() {
   // [상세주석] 1행 1열: 대전 방식(예: 온라인·집바꿈·15)
   $("cellMode").textContent = modeShort();
   // [상세주석] 1행 2열: 색상별 도착 숫자(목표 집에 들어간 말 개수, 2인 대전 노랑은 —)
-  $("cellArrived").textContent = arrivedCellText();
+  $("cellArrived").innerHTML = arrivedCellHtml();
   // [상세주석] 2행 2열: 빨강·파랑·노랑 모두의 승률 추정치(2인 대전 노랑은 —)
-  $("cellWinRate").textContent = winRateCellText(progressPercents());
-  // [상세주석] 3행 1열: 온라인이면 방 번호와 색별 이름(내 이름 포함, 3인은 세 명 모두, 모르면 …), 오프라인이면 —
+  $("cellWinRate").innerHTML = winRateCellHtml(progressPercents());
+  // [상세주석] 3행 1열: 제일 앞에 [방번호 …]를 따로 분리하고, 뒤에 색별 이름(길면 2글자씩, 모르면 …)을 적는다
   const roomCell = $("cellRoom");
   if (G.online && G.roomCode) {
     // [상세주석] 3인이면 노랑까지, 2인이면 빨강·파랑만 색상 동그라미와 함께 적는다
     const nameColors = G.onlineThree ? [RED, BLUE, YELLOW] : [RED, BLUE];
-    roomCell.textContent = G.roomCode + nameColors.map(c => {
-      // [상세주석] 그 색상의 이름(내 색상이면 설정에 등록한 내 이름)
-      const n = c === G.myColor ? cleanName(G.playerName) : G.playerNames[c];
-      return " " + colorIcon(c) + (n || "…");
+    roomCell.textContent = tr("[방번호 ", "[Room ") + G.roomCode + "]" + nameColors.map(c => {
+      // [상세주석] 그 색상의 이름(내 색상이면 설정에 등록한 내 이름), 길면 앞 2글자만 표시한다
+      const n = c === G.myColor ? G.playerName : G.playerNames[c];
+      return " " + colorIcon(c) + (shortDisplayName(n) || "…");
     }).join("");
   } else {
-    roomCell.textContent = "—";
+    // [상세주석] 오프라인도 같은 자리에 [방번호 —]로 표시해 칸 위치가 흔들리지 않게 한다
+    roomCell.textContent = tr("[방번호 —]", "[Room —]");
   }
   // [상세주석] 오프라인 방 칸은 옅게 표시하되 자리와 높이는 그대로 유지한다
   roomCell.classList.toggle("empty", !(G.online && G.roomCode));
@@ -2447,9 +2530,9 @@ function updateBanner() {
     // [상세주석] 남은 시간이 있을 때만 제한 초로 표시한다(AI 생각 중 등 타이머가 없으면 제한 -- 유지)
     if (remainMs > 0) timeText = tr("제한 ", "Limit ") + Math.ceil(remainMs / 1000) + tr("초", "s");
   }
-  // [상세주석] 3행 2열: 무르기 횟수만 보여준다(3인일 때 잘리지 않게 제한시간은 왼쪽 칸으로 옮겼다)
-  $("cellUndoTime").textContent = undoText();
-  // [상세주석] 2행 1열: 이동 횟수·경과 시간·제한시간을 함께 보여준다
+  // [상세주석] 3행 2열: 무르기 횟수만 보여준다(제한시간은 2행 왼쪽 칸 제일 앞에 따로 분리했다)
+  $("cellUndoTime").innerHTML = undoCellHtml();
+  // [상세주석] 2행 1열: 제일 앞에 [제한 …]을 따로 분리하고, 뒤에 이동 횟수·경과 시간을 보여준다
   if (G.gameOver) {
     // [상세주석] 종료 순간의 경과 시간을 고정해, 나중에 다시 그려도 늘어나지 않게 한다
     if (!G.finishedElapsed) G.finishedElapsed = elapsedText();
@@ -2457,8 +2540,9 @@ function updateBanner() {
     // [상세주석] 게임이 끝나지 않은 상태에서는 고정해 둔 경과 시간을 비운다
     G.finishedElapsed = "";
   }
-  $("cellMoveElapsed").textContent = tr("이동 ", "Move ") + (G.moveCount + 1)
-    + " · ⏱" + (G.gameOver ? G.finishedElapsed : elapsedText()) + " · " + timeText;
+  // [상세주석] 이동 횟수는 실제로 둔 수 그대로 보여준다(시작 전 0, 승리한 마지막 수 포함)
+  $("cellMoveElapsed").textContent = "[" + timeText + "] " + tr("이동 ", "Move ") + G.moveCount
+    + " · ⏱" + (G.gameOver ? G.finishedElapsed : elapsedText());
 }
 // [상세주석] 화면 전체(버튼 글자/배너/보드)를 현재 상태로 갱신한다
 function updateUI() {
@@ -2741,6 +2825,13 @@ function showSettings() {
     + '<button class="' + (G.moveSound ? "sel" : "") + '" onclick="setMoveSound(true)">'
     + tr("켜기", "On") + "</button>"
     + "</div>"
+    + '<div class="secttl">' + tr("🗣 음성알림", "🗣 Voice Alert") + "</div>"
+    + '<div class="chiprow">'
+    + '<button class="' + (!G.voiceAlert ? "sel" : "") + '" onclick="setVoiceAlert(false)">'
+    + tr("끄기", "Off") + "</button>"
+    + '<button class="' + (G.voiceAlert ? "sel" : "") + '" onclick="setVoiceAlert(true)">'
+    + tr("켜기", "On") + "</button>"
+    + "</div>"
     + '<div class="secttl">' + tr("🎬 이동 애니메이션", "🎬 Move Animation") + "</div>"
     + '<div class="chiprow">'
     + '<button class="' + (!G.moveAnim ? "sel" : "") + '" onclick="setMoveAnim(false)">'
@@ -2781,7 +2872,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.8", "Version 3.1.8") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.9", "Version 3.1.9") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -2813,6 +2904,15 @@ function setMoveSound(v) {
   localStorage.setItem("moveSound", v ? "1" : "0");
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (v) playMoveSound(false);
+  showSettings();
+}
+// [상세주석] 음성알림 켜기/끄기를 저장한다(기본 켜기, 효과음과 별개)
+function setVoiceAlert(v) {
+  // [상세주석] 고른 음성알림 설정을 현재 상태에 반영한다
+  G.voiceAlert = v;
+  // [상세주석] 껐다 켜도 유지되게 브라우저에 저장한다
+  localStorage.setItem("voiceAlert", v ? "1" : "0");
+  // [상세주석] 설정 창을 다시 그려 선택 표시를 바꾼다
   showSettings();
 }
 // [상세주석] `setMoveAnim` 관련 값/처리(set Move Anim)
@@ -2900,7 +3000,7 @@ function showGameOver() {
   openSheet("<h2>" + tr("게임 종료", "Game Over") + "</h2>"
     + '<div style="text-align:center;font-size:17px;line-height:1.6">🏆 '
     + G.winnerMessage + "<br>"
-    + tr("총 ", "") + (G.moveCount + 1) + tr("번 이동했어요.", " moves in total.") + "<br>"
+    + tr("총 ", "") + G.moveCount + tr("번 이동했어요.", " moves in total.") + "<br>"
     + tr("경과 시간: ", "Elapsed time: ") + elapsedText() + currentOpponentTotalsText()
     + '</div><div class="dlgbtns">'
     + '<button onclick="closeSheet()">' + tr("닫기", "Close") + "</button>"
@@ -2936,7 +3036,7 @@ window.addEventListener("beforeunload", e => {
 
 // [상세주석] `showHelp` 관련 값/처리(show Help)
 function showHelp() {
-  const text = G.english ? "[Board and pieces]\n121 holes, 37 in the white centre, 15 in each of the six camps. Neighbouring camps share one corner hole. Camp colours: yellow (top/bottom), red (upper-left/lower-right), blue (upper-right/lower-left).\n\n[Match types]\nChoose with the 🎮 Match Type button below.\n• Online 2 Players / Online 3 Players\n• vs AI: same colour across (15), yellow home swap (15/17)\n• 2 Players (one phone): same colour across (15), yellow home swap (15/17)\n• 3 Players (one phone): red, blue and yellow, 15 each, starting in non-adjacent camps.\nIn vs-AI same colour, the board is rotated so your red camp is at the bottom centre.\n\n[17-piece rule]\nOne extra piece sits at each end of the front row of five, one row inside the neighbouring camp. You may leave only to the front row and enter only into that hole, but chained jumps may pass through. You cannot stay inside another colour's camp beyond its first row.\n\n[Moving]\n• Tap your piece to see legal destinations in green, including chained jumps.\n• With hints hidden, tapping an unreachable hole shows a red mark.\n• Jumped pieces are not captured.\n• Fill your goal camp to win; an opponent piece on a shared corner does not block the win.\n\n[Arrived pieces and win rate]\nUnder the large turn line, fixed cells in 3 rows of 2 always stay in the same places: row 1 is match type and arrived pieces (how many pieces of each colour are in the goal camp; yellow is — in 2-player games); row 2 is move number, elapsed time and the remaining time limit, and the estimated win rate for every colour (yellow is — in 2-player games); row 3 is room code with each colour's name (— offline, all three in 3-player games) and undo count. How the win rate is calculated: for each colour, every piece is scored by how far it still is from the goal home (the remaining distance). The farther a piece is, the more points are deducted, and the piece left furthest behind costs extra. Each piece already in the goal home adds points, and the bonus grows as more pieces arrive. Pieces still in the starting home lose points. The colours' scores are then compared and split into percentages that add up to 100%. The more moves have been played, the more clearly the same score gap shows in the percentages. When the game ends, the winner shows 100% and the others 0%. It is only an estimate based on the current position, not a guarantee, and it can change with every move.\n\n[Online play]\nRegister your name in Settings and it is shown to online opponents. When creating or joining a room you can choose your colour; Auto means host red then join order, and if your colour is taken you get an automatic one. The host also chooses the first colour when creating the room (Auto = Red first; Yellow is available in 3-player), and guests follow the host's setting. Finished online games are saved in Match Records (opponent, your colour, win/loss, moves, elapsed time), viewable in Settings. The end dialog shows your total record against that opponent, and Match Records lists wins/losses per opponent, and records can be deleted all at once or per opponent. The banner cells show the room code and each colour's name. Turn order: red → blue → yellow. You hear a sound when your opponent moves too. The move time limit and hint setting follow the host; guests cannot change them. When the game ends, both sides see which colour won. Status is shown in fixed 3-row, 2-column cells (match type / arrived pieces, move number, elapsed time and time limit / win rates for all colours, room code and names / undo count) in the same places before, during and after a game, so the board never shifts.\n\n[AI]\nDifficulty: Easy / Normal / Hard (default Hard). Hard looks ahead but thinks for at most 2.5 seconds.\n\n[Settings and extras]\n• Move time limit: Off/10/15/20/25/30s. With Off, a turn never passes on timeout.\n• Hints, sound effects, move animation, screen orientation, keep-screen-on. Settings persist.\n• Press ▶ Start to begin; it becomes ⏸ Pause. Paused time is excluded.\n• New game asks for confirmation; the end shows moves and elapsed time.\n• Undo is limited to 5 times per game; the undo cell shows every colour's undo count (yellow is — in 2-player games). Online, you can request an undo only after your move and before your opponent moves, and it happens only if your opponent approves.\n• Pinch to zoom, drag to pan, double-tap to zoom/reset.\n• ⟳ Rotate turns the board by 1/6; tapping a camp badge brings that camp to the bottom.\n• Korean/English toggle; version shown in Settings." : "【게임판과 말】\n구멍 121개, 가운데 흰 부분 37개, 여섯 진영은 각각 15개입니다. 이웃 진영끼리는 모서리 구멍 하나를 나눠 씁니다. 진영 색은 노랑(위·아래), 빨강(왼쪽 위·오른쪽 아래), 파랑(오른쪽 위·왼쪽 아래)입니다.\n\n【대전 방식】\n아래 🎮 대전 방식 버튼에서 고릅니다.\n• 온라인 2인 대전 / 온라인 3인 대전\n• AI 대전: 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 2인 대전(한 휴대폰): 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 3인 대전(한 휴대폰): 빨강·파랑·노랑 15개씩, 서로 붙지 않은 진영에서 시작해 반대편 같은 색으로 갑니다.\nAI 같은 색 반대편에서는 내 빨간 진영이 아래쪽 중앙에 오게 판을 돌려 보여줍니다.\n\n【17개 규칙】\n앞줄 5개 양옆에 말 1개씩 더 놓습니다. 그 자리는 이웃 진영 안쪽 한 줄입니다. 나갈 때는 앞줄이 도착지여야 하고, 들어갈 때도 그 자리로 들어가야 합니다. 다만 다른 말을 여러 번 뛰어넘어 지나가는 것은 됩니다. 다른 색 진영 안쪽에 머무는 것은 안 되고, 첫 줄까지만 들어갈 수 있습니다.\n\n【말 움직이기】\n• 내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 여러 번 점프가 모두 표시됩니다.\n• 힌트를 숨긴 상태에서 갈 수 없는 곳을 누르면 빨간 표시와 안내가 나옵니다.\n• 점프해도 상대 말은 잡히지 않습니다.\n• 목표 진영을 다 채우면 이깁니다. 공유 모서리에 상대 말이 남아 있어도 승리가 막히지 않습니다.\n\n【도착·승률】\n큰 차례 안내 아래 고정 칸은 3줄 2열로 항상 같은 자리에 있습니다. 1줄은 대전 방식과 도착(색상별로 목표 집에 들어간 말 개수; 2인 대전에서는 노랑이 —), 2줄은 이동 횟수·경과 시간·남은 제한시간과 모든 색상의 승률 추정치(2인 대전에서는 노랑이 —), 3줄은 방 번호와 색별 이름(오프라인은 —, 3인은 세 명 모두)과 무르기 횟수(빨강·파랑·노랑 모두, 2인이면 노랑은 —)입니다. 승률은 이렇게 계산합니다. 색상마다 말 하나하나가 목표 집에서 얼마나 떨어져 있는지(남은 거리)를 재서, 멀수록 점수를 많이 깎고, 가장 뒤에 처진 말은 따로 더 깎습니다. 목표 집에 들어간 말은 한 개마다 점수를 더하고, 들어간 말이 많을수록 보너스가 커집니다. 아직 출발 집에 남아 있는 말은 점수를 깎습니다. 이렇게 구한 색상별 점수를 서로 비교해 합계 100%가 되는 비율로 나눈 것이 승률입니다. 지금까지 둔 수가 많을수록 같은 점수 차이도 승률에 더 또렷하게 반영됩니다. 게임이 끝나면 승자 100%, 나머지는 0%로 표시됩니다. 실제 승패를 보장하는 값이 아니라 현재 위치를 바탕으로 한 추정치이며, 한 수마다 달라질 수 있습니다.\n\n【온라인 대전】\n설정에서 내 이름을 미리 등록하면 온라인에서 상대에게 보입니다. 방을 만들거나 참가할 때 말 색상을 고를 수 있고, 자동이면 방장 빨강·참가 순서대로 배정되며, 고른 색을 상대가 이미 쓰면 자동 배정됩니다. 선공은 방장이 방을 만들 때만 고르며(자동이면 빨강 선공, 3인에서는 노랑도 선택 가능), 참가자는 방장 설정을 따릅니다. 온라인 게임이 끝나면 상대 이름·내 색상·승패·이동 수·경과 시간이 대전 기록에 저장되고, 설정에서 볼 수 있습니다. 종료 창에는 그 상대와의 총 경기 승패가, 대전 기록에는 상대별 몇 승 몇 패인지 합계가 함께 나오고, 전체 또는 상대별로 기록을 지울 수 있습니다. 3인은 두 명이 다 들어올 때까지 기다리고, 위쪽 표시 칸에 방 번호와 색별 이름이 나옵니다. 차례는 빨강 → 파랑 → 노랑 순서입니다. 상대가 말을 놓을 때도 소리가 납니다. 공격 제한시간과 힌트 보이기/숨기기는 방을 만든 사람의 설정으로 맞춰지며, 참가자는 바꿀 수 없습니다. 게임이 끝나면 양쪽 모두 어떤 말이 이겼는지 표시됩니다. 위쪽 상태는 1줄 모드/도착, 2줄 이동 횟수·경과 시간·제한시간/모든 색상 승률, 3줄 방 번호·색별 이름/무르기 횟수의 3줄 2열 고정 칸으로 시작 전·진행 중·종료 후 모두 같은 자리에 표시돼 보드가 밀리지 않습니다. 집 바꾸기에서 참가한 사람도 자기 진영이 아래쪽에 오게 판이 돌아갑니다. 다른 장소에서도 인터넷만 되면 됩니다. 모두 같은 버전을 써야 합니다.\n\n【AI】\n난이도는 쉬움·보통·어려움, 기본은 어려움입니다. 어려움은 상대 응수까지 내다보되 생각 시간은 2.5초로 제한했습니다.\n\n【설정과 편의 기능】\n• 공격 제한시간: 없음·10·15·20·25·30초. 없음이면 어떤 경우에도 시간 초과로 차례가 넘어가지 않습니다.\n• 힌트 보이기/숨기기, 효과음·이동 애니메이션 켜기/끄기, 화면 방향 자동/세로 고정/가로 고정, 화면유지 켬/끔. 설정은 껐다 켜도 유지됩니다.\n• 시작은 ▶ 시작 버튼으로, 누르면 ⏸ 멈춤으로 바뀝니다. 멈춘 시간은 경과 시간에서 빠집니다.\n• 새 게임은 확인 창을 거치고, 끝나면 이동 횟수와 경과 시간이 나옵니다.\n• 무르기는 한 판에 5번까지만 할 수 있고, 위쪽 표시 칸에 빨강·파랑·노랑 모두의 무르기 횟수가 표시됩니다(2인이면 노랑은 —). 온라인에서는 내가 둔 뒤 상대가 두기 전까지만 무르기를 요청할 수 있고, 상대가 승인해야 무를 수 있습니다.\n• 판 확대·이동, 두 번 눌러 확대/복귀, 확대 초기화 버튼이 있습니다.\n• ⟳ 판 돌리기 버튼으로 판을 1/6씩 돌리고, 진영 꼭지점 배지를 누르면 그 진영이 아래로 옵니다.\n• 한국어/English 전환, 설정 아래 버전 표시.";
+  const text = G.english ? "[Board and pieces]\n121 holes, 37 in the white centre, 15 in each of the six camps. Neighbouring camps share one corner hole. Camp colours: yellow (top/bottom), red (upper-left/lower-right), blue (upper-right/lower-left).\n\n[Match types]\nChoose with the 🎮 Match Type button below.\n• Online 2 Players / Online 3 Players\n• vs AI: same colour across (15), yellow home swap (15/17)\n• 2 Players (one phone): same colour across (15), yellow home swap (15/17)\n• 3 Players (one phone): red, blue and yellow, 15 each, starting in non-adjacent camps.\nIn vs-AI same colour, the board is rotated so your red camp is at the bottom centre.\n\n[17-piece rule]\nOne extra piece sits at each end of the front row of five, one row inside the neighbouring camp. You may leave only to the front row and enter only into that hole, but chained jumps may pass through. You cannot stay inside another colour's camp beyond its first row.\n\n[Moving]\n• Tap your piece to see legal destinations in green, including chained jumps.\n• With hints hidden, tapping an unreachable hole shows a red mark.\n• Jumped pieces are not captured.\n• Fill your goal camp to win; an opponent piece on a shared corner does not block the win.\n\n[Arrived pieces and win rate]\nUnder the large turn line, fixed cells in 3 rows of 2 always stay in the same places: row 1 is match type and arrived pieces (how many pieces of each colour are in the goal camp; yellow is — in 2-player games); row 2 left starts with [Limit seconds left] ([Limit --] when there is no limit), then the move count and elapsed time, and row 2 right is the estimated win rate for every colour (yellow is — in 2-player games); row 3 left starts with [Room code] ([Room —] offline), then each colour's name (long names are cut to their first 2 characters, all three in 3-player games), and row 3 right is the undo count. The red, blue and yellow balls in the right-hand arrived, win-rate and undo rows line up exactly vertically. The move count is 0 before the game starts and equals the number of moves actually played, including the winning move; a turn that only passes on timeout or with no legal move is not counted. How the win rate is calculated: for each colour, every piece is scored by how far it still is from the goal home (the remaining distance). The farther a piece is, the more points are deducted, and the piece left furthest behind costs extra. Each piece already in the goal home adds points, and the bonus grows as more pieces arrive. Pieces still in the starting home lose points. The colours' scores are then compared and split into percentages that add up to 100%. The more moves have been played, the more clearly the same score gap shows in the percentages. When the game ends, the winner shows 100% and the others 0%. It is only an estimate based on the current position, not a guarantee, and it can change with every move.\n\n[Online play]\nRegister your name in Settings and it is shown to online opponents. When creating or joining a room you can choose your colour; Auto means host red then join order, and if your colour is taken you get an automatic one. The host also chooses the first colour when creating the room (Auto = Red first; Yellow is available in 3-player), and guests follow the host's setting. Finished online games are saved in Match Records (opponent, your colour, win/loss, moves, elapsed time), viewable in Settings. The end dialog shows your total record against that opponent, and Match Records lists wins/losses per opponent, and records can be deleted all at once or per opponent. The banner shows [Room code] first on the left of row 3, followed by each colour's name cut to its first 2 characters if long. Turn order: red → blue → yellow. You hear a sound when your opponent moves too. The move time limit and hint setting follow the host; guests cannot change them. When the game ends, both sides see which colour won. Status is shown in fixed 3-row, 2-column cells (match type / arrived pieces, [Limit], move count and elapsed time / win rates for all colours, [Room] and names cut to 2 characters / undo count) in the same places before, during and after a game, so the board never shifts.\n\n[AI]\nDifficulty: Easy / Normal / Hard (default Hard). Hard looks ahead but thinks for at most 2.5 seconds.\n\n[Settings and extras]\n• Move time limit: Off/10/15/20/25/30s. With Off, a turn never passes on timeout. If Voice Alert is on (default on, separate from sound effects) and less than 10 seconds remain on your turn, it says “Hurry up” once per turn.\n• Hints, sound effects, voice alert, move animation, screen orientation, keep-screen-on. Settings persist.\n• Press ▶ Start to begin; it becomes ⏸ Pause. Paused time is excluded.\n• New game asks for confirmation; the end shows the number of moves actually played (including the winning move) and elapsed time.\n• Undo is limited to 5 times per game; the undo cell shows every colour's undo count (yellow is — in 2-player games). Online, you can request an undo only after your move and before your opponent moves, and it happens only if your opponent approves.\n• Pinch to zoom, drag to pan, double-tap to zoom/reset.\n• ⟳ Rotate turns the board by 1/6; tapping a camp badge brings that camp to the bottom.\n• Korean/English toggle; version shown in Settings." : "【게임판과 말】\n구멍 121개, 가운데 흰 부분 37개, 여섯 진영은 각각 15개입니다. 이웃 진영끼리는 모서리 구멍 하나를 나눠 씁니다. 진영 색은 노랑(위·아래), 빨강(왼쪽 위·오른쪽 아래), 파랑(오른쪽 위·왼쪽 아래)입니다.\n\n【대전 방식】\n아래 🎮 대전 방식 버튼에서 고릅니다.\n• 온라인 2인 대전 / 온라인 3인 대전\n• AI 대전: 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 2인 대전(한 휴대폰): 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 3인 대전(한 휴대폰): 빨강·파랑·노랑 15개씩, 서로 붙지 않은 진영에서 시작해 반대편 같은 색으로 갑니다.\nAI 같은 색 반대편에서는 내 빨간 진영이 아래쪽 중앙에 오게 판을 돌려 보여줍니다.\n\n【17개 규칙】\n앞줄 5개 양옆에 말 1개씩 더 놓습니다. 그 자리는 이웃 진영 안쪽 한 줄입니다. 나갈 때는 앞줄이 도착지여야 하고, 들어갈 때도 그 자리로 들어가야 합니다. 다만 다른 말을 여러 번 뛰어넘어 지나가는 것은 됩니다. 다른 색 진영 안쪽에 머무는 것은 안 되고, 첫 줄까지만 들어갈 수 있습니다.\n\n【말 움직이기】\n• 내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 여러 번 점프가 모두 표시됩니다.\n• 힌트를 숨긴 상태에서 갈 수 없는 곳을 누르면 빨간 표시와 안내가 나옵니다.\n• 점프해도 상대 말은 잡히지 않습니다.\n• 목표 진영을 다 채우면 이깁니다. 공유 모서리에 상대 말이 남아 있어도 승리가 막히지 않습니다.\n\n【도착·승률】\n큰 차례 안내 아래 고정 칸은 3줄 2열로 항상 같은 자리에 있습니다. 1줄은 대전 방식과 도착(색상별로 목표 집에 들어간 말 개수; 2인 대전에서는 노랑이 —), 2줄 왼쪽은 제일 앞의 [제한 남은 초](제한이 없으면 [제한 --]) 뒤에 이동 횟수·경과 시간, 2줄 오른쪽은 모든 색상의 승률 추정치(2인 대전에서는 노랑이 —), 3줄 왼쪽은 제일 앞의 [방번호 번호](오프라인은 [방번호 —]) 뒤에 색별 이름(긴 이름은 앞 2글자씩만 표시, 3인은 세 명 모두), 3줄 오른쪽은 무르기 횟수(빨강·파랑·노랑 모두, 2인이면 노랑은 —)입니다. 오른쪽 도착·승률·무르기 세 줄의 빨강·파랑·노랑 공은 각각 세로로 정확히 맞춰 표시됩니다. 이동 횟수는 시작 전 0이며 실제로 둔 수와 같고, 승리한 마지막 수도 포함합니다. 시간 초과나 둘 곳이 없어 차례만 넘어간 경우는 이동 횟수에 세지 않습니다. 승률은 이렇게 계산합니다. 색상마다 말 하나하나가 목표 집에서 얼마나 떨어져 있는지(남은 거리)를 재서, 멀수록 점수를 많이 깎고, 가장 뒤에 처진 말은 따로 더 깎습니다. 목표 집에 들어간 말은 한 개마다 점수를 더하고, 들어간 말이 많을수록 보너스가 커집니다. 아직 출발 집에 남아 있는 말은 점수를 깎습니다. 이렇게 구한 색상별 점수를 서로 비교해 합계 100%가 되는 비율로 나눈 것이 승률입니다. 지금까지 둔 수가 많을수록 같은 점수 차이도 승률에 더 또렷하게 반영됩니다. 게임이 끝나면 승자 100%, 나머지는 0%로 표시됩니다. 실제 승패를 보장하는 값이 아니라 현재 위치를 바탕으로 한 추정치이며, 한 수마다 달라질 수 있습니다.\n\n【온라인 대전】\n설정에서 내 이름을 미리 등록하면 온라인에서 상대에게 보입니다. 방을 만들거나 참가할 때 말 색상을 고를 수 있고, 자동이면 방장 빨강·참가 순서대로 배정되며, 고른 색을 상대가 이미 쓰면 자동 배정됩니다. 선공은 방장이 방을 만들 때만 고르며(자동이면 빨강 선공, 3인에서는 노랑도 선택 가능), 참가자는 방장 설정을 따릅니다. 온라인 게임이 끝나면 상대 이름·내 색상·승패·이동 수·경과 시간이 대전 기록에 저장되고, 설정에서 볼 수 있습니다. 종료 창에는 그 상대와의 총 경기 승패가, 대전 기록에는 상대별 몇 승 몇 패인지 합계가 함께 나오고, 전체 또는 상대별로 기록을 지울 수 있습니다. 3인은 두 명이 다 들어올 때까지 기다리고, 위쪽 3줄 왼쪽 제일 앞 [방번호] 뒤에 색별 이름(긴 이름은 앞 2글자씩)이 나옵니다. 차례는 빨강 → 파랑 → 노랑 순서입니다. 상대가 말을 놓을 때도 소리가 납니다. 공격 제한시간과 힌트 보이기/숨기기는 방을 만든 사람의 설정으로 맞춰지며, 참가자는 바꿀 수 없습니다. 게임이 끝나면 양쪽 모두 어떤 말이 이겼는지 표시됩니다. 위쪽 상태는 1줄 모드/도착, 2줄 [제한]·이동 횟수·경과 시간/모든 색상 승률, 3줄 [방번호]·색별 이름(긴 이름은 앞 2글자씩)/무르기 횟수의 3줄 2열 고정 칸으로 시작 전·진행 중·종료 후 모두 같은 자리에 표시돼 보드가 밀리지 않습니다. 집 바꾸기에서 참가한 사람도 자기 진영이 아래쪽에 오게 판이 돌아갑니다. 다른 장소에서도 인터넷만 되면 됩니다. 모두 같은 버전을 써야 합니다.\n\n【AI】\n난이도는 쉬움·보통·어려움, 기본은 어려움입니다. 어려움은 상대 응수까지 내다보되 생각 시간은 2.5초로 제한했습니다.\n\n【설정과 편의 기능】\n• 공격 제한시간: 없음·10·15·20·25·30초. 없음이면 어떤 경우에도 시간 초과로 차례가 넘어가지 않습니다. 음성알림이 켜져 있으면(기본 켜기, 효과음과 별개) 내 차례에 제한시간이 10초 미만으로 남았을 때 차례마다 한 번 “서둘러요”라고 음성으로 알려줍니다.\n• 힌트 보이기/숨기기, 효과음·음성알림·이동 애니메이션 켜기/끄기, 화면 방향 자동/세로 고정/가로 고정, 화면유지 켬/끔. 설정은 껐다 켜도 유지됩니다.\n• 시작은 ▶ 시작 버튼으로, 누르면 ⏸ 멈춤으로 바뀝니다. 멈춘 시간은 경과 시간에서 빠집니다.\n• 새 게임은 확인 창을 거치고, 끝나면 실제로 둔 이동 횟수(승리한 마지막 수 포함)와 경과 시간이 나옵니다.\n• 무르기는 한 판에 5번까지만 할 수 있고, 위쪽 표시 칸에 빨강·파랑·노랑 모두의 무르기 횟수가 표시됩니다(2인이면 노랑은 —). 온라인에서는 내가 둔 뒤 상대가 두기 전까지만 무르기를 요청할 수 있고, 상대가 승인해야 무를 수 있습니다.\n• 판 확대·이동, 두 번 눌러 확대/복귀, 확대 초기화 버튼이 있습니다.\n• ⟳ 판 돌리기 버튼으로 판을 1/6씩 돌리고, 진영 꼭지점 배지를 누르면 그 진영이 아래로 옵니다.\n• 한국어/English 전환, 설정 아래 버전 표시.";
   openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>"
     + '<div class="helptext">' + text + "</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'

@@ -1141,6 +1141,19 @@ function draw() {
 
   // Hexagon backing
   const R = sp * 7.62;
+  if (G.view3d) {
+    for (let off = sp * 0.42; off > 0; off -= sp * 0.07) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (60 * i - 90) * Math.PI / 180;
+        const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a) + off;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = G.gfxHigh ? "#c9c9c4" : "#b8a88f";
+      ctx.fill();
+    }
+  }
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (60 * i - 90) * Math.PI / 180;
@@ -1149,35 +1162,20 @@ function draw() {
   }
   ctx.closePath();
   if (G.gfxHigh) {
-    const wood = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
-    wood.addColorStop(0, "#d9a45c");
-    wood.addColorStop(0.5, "#c48a4a");
-    wood.addColorStop(1, "#a96f35");
-    ctx.fillStyle = wood; ctx.fill();
-    ctx.save();
+    const plastic = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
+    plastic.addColorStop(0, "#ffffff");
+    plastic.addColorStop(0.55, "#f4f4f1");
+    plastic.addColorStop(1, "#e3e3de");
+    ctx.fillStyle = plastic; ctx.fill();
+    ctx.strokeStyle = "#d4d4cf"; ctx.lineWidth = 3; ctx.stroke();
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (60 * i - 90) * Math.PI / 180;
-      const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath(); ctx.clip();
-    ctx.strokeStyle = "rgba(120,72,30,.25)"; ctx.lineWidth = 1;
-    for (let i = -14; i <= 14; i++) {
-      ctx.beginPath();
-      ctx.moveTo(g.cx - R, g.cy + i * sp * 0.55);
-      ctx.lineTo(g.cx + R, g.cy + i * sp * 0.55 + sp * 0.15);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (60 * i - 90) * Math.PI / 180;
-      const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a);
+      const x = g.cx + R * 0.94 * Math.cos(a), y = g.cy + R * 0.94 * Math.sin(a);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.strokeStyle = "#ffe0a0"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = "rgba(190,190,184,.65)"; ctx.lineWidth = 2; ctx.stroke();
   } else {
     ctx.fillStyle = "#ffffff"; ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; ctx.stroke();
@@ -1191,7 +1189,7 @@ function draw() {
     if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
   });
   ctx.closePath();
-  ctx.fillStyle = G.gfxHigh ? "#f6e8cd" : "#fffdf7"; ctx.fill();
+  ctx.fillStyle = G.gfxHigh ? "#ffffff" : "#fffdf7"; ctx.fill();
 
   // Camps
   campTriangles.forEach((tri, i) => {
@@ -1805,7 +1803,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.10", "Version 2.6.10") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.12", "Version 2.6.12") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

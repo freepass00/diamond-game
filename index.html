@@ -73,7 +73,7 @@
   .bannerCell { min-width:0; height:18px; line-height:18px; padding:0 2px; border-radius:7px;
                 background:rgba(255,255,255,.16); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 도착·승률·무르기 칸은 글자가 길어 조금만 작게 표시한다. */
-  .bannerCell.progress { font-size:0.94em; }
+  .bannerCell.progress { font-size:0.94em; white-space:pre; font-family:ui-monospace, Menlo, Consolas, monospace; } /* 오른쪽 칸 공 세로 정렬 */
   /* 내용 없는 칸(오프라인의 방 칸 등)도 같은 높이로 자리만 유지한다. */
   .bannerCell.empty { background:rgba(255,255,255,.07); }
   #boardWrap { flex:1 1 auto; min-height:0; min-width:0; position:relative; }
@@ -732,16 +732,16 @@ function decode(code) {
   refreshTurnTimer();
 }
 // [상세주석] 무르기 표시 문구 만들기(무르기 칸에 표시하므로 짧게)
+// [상세주석] 오른쪽 칸 공 세로 정렬용: 값을 3글자 고정 너비로 맞춘다(공백은 줄바꿈 없는 공백)
+function pad3(v) { return String(v).padEnd(3, "\u00a0"); }
 function undoText() {
   const c = G.undoCounts || [0,0,0,0];
   // [상세주석] 온라인은 내 무르기 횟수만 보여준다(한 판에 5번까지)
   if (G.online) return tr("무르기 ", "Undo ") + c[G.myColor] + "/5";
   // [상세주석] 오프라인은 색상별 횟수를 나란히 보여준다(기존 표시 그대로, 아이콘 없이 '무르기' 글자로 표시)
-  let s = tr("무르기 🔴", "Undo 🔴") + c[RED] + "🔵" + c[BLUE];
-  // [상세주석] 3인은 칸이 좁아 공통 한도(/5)를 생략하고 노란 횟수까지 보여준다(각 색상 5번 한도는 같음)
-  if (G.threePlayer) return s + "🟡" + c[YELLOW];
-  // [상세주석] 2인은 공통 한도(/5)를 뒤에 붙인다
-  return s + "/5";
+  // [상세주석] 도착·승률 줄과 공이 세로로 맞게 고정 너비 칸으로 적는다(2인이면 노랑은 —)
+  return tr("무르기 ", "Undo ") + "🔴" + pad3(c[RED]) + " 🔵" + pad3(c[BLUE])
+    + " 🟡" + pad3(G.threePlayer ? c[YELLOW] : "—");
 }
 // [상세주석] 무르기 실행/요청 처리(온라인은 상대 승인 필요)
 function undo() {
@@ -1026,15 +1026,17 @@ function arrivedPieces(color) {
 }
 // [상세주석] 도착 칸 문구: 색상별 도착 숫자만 적고, 2인 대전의 노랑은 —로 표시한다
 function arrivedCellText() {
-  return tr("도착 ", "Goal ") + "🔴" + arrivedPieces(RED)
-    + " 🔵" + arrivedPieces(BLUE)
-    + " 🟡" + (G.threePlayer ? arrivedPieces(YELLOW) : "—");
+  // [상세주석] 승률·무르기 줄과 공이 세로로 맞게 라벨 너비와 값 너비를 고정한다
+  return tr("도착　 ", "Goal ") + "🔴" + pad3(arrivedPieces(RED))
+    + " 🔵" + pad3(arrivedPieces(BLUE))
+    + " 🟡" + pad3(G.threePlayer ? arrivedPieces(YELLOW) : "—");
 }
 // [상세주석] 승률 칸 문구: 빨강·파랑·노랑 모두 적고, 2인 대전의 노랑은 —로 표시한다
 function winRateCellText(percents) {
-  return tr("승률 ", "Win ") + "🔴" + percents[RED] + "%"
-    + " 🔵" + percents[BLUE] + "%"
-    + " 🟡" + (G.threePlayer ? percents[YELLOW] + "%" : "—");
+  // [상세주석] 도착·무르기 줄과 공이 세로로 맞게 라벨 너비와 값 너비를 고정한다
+  return tr("승률　 ", "Win  ") + "🔴" + pad3(percents[RED] + "%")
+    + " 🔵" + pad3(percents[BLUE] + "%")
+    + " 🟡" + pad3(G.threePlayer ? percents[YELLOW] + "%" : "—");
 }
 // [상세주석] 색상별 승률 추정치(퍼센트)를 색상 번호로 찾을 수 있게 돌려준다(모든 모드 공통)
 function progressPercents() {

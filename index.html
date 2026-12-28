@@ -1784,10 +1784,10 @@ function showSettings() {
     + "<span>" + tr("느림", "Slow") + "</span></div>"
     + '<div class="secttl">' + tr("🧊 입체 보기", "🧊 3D View") + "</div>"
     + '<div class="chiprow">'
-    + '<button class="' + (G.view3d ? "sel" : "") + '" onclick="setView3d(true)">'
-    + tr("켜기", "On") + "</button>"
     + '<button class="' + (!G.view3d ? "sel" : "") + '" onclick="setView3d(false)">'
     + tr("끄기", "Off") + "</button>"
+    + '<button class="' + (G.view3d ? "sel" : "") + '" onclick="setView3d(true)">'
+    + tr("켜기", "On") + "</button>"
     + "</div>"
     + '<div class="secttl">' + tr("🎨 그래픽 품질", "🎨 Graphics Quality") + "</div>"
     + '<div class="chiprow">'
@@ -1809,7 +1809,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.13", "Version 2.6.13") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.14", "Version 2.6.14") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

@@ -260,7 +260,7 @@ function newGame() {
   if (G.threePlayer) {
     for (const p of campHoles(startCamp(YELLOW), false)) G.pieces.set(key(p), YELLOW);
   }
-  G.turn = RED; G.moveCount = 0; G.gameOver = false; G.aiThinking = false; G.undoCounts = [0,0,0,0]; G.winnerColor = 0; G.lastMover = 0;
+  G.turn = RED; G.moveCount = 0; G.gameOver = false; G.gameOverShown = false; G.aiThinking = false; G.undoCounts = [0,0,0,0]; G.winnerColor = 0; G.lastMover = 0;
   G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
   G.invalidMark = null; G.history = [];
   G.gameStartedAt = Date.now(); G.timerTurnKey = "";
@@ -1513,7 +1513,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 2200);
 }
 function modeLong() {
-  const base = G.online ? (G.onlineThree ? tr("온라인 3인 대전", "Online 3 Players") : tr("온라인 대전", "Online Match"))
+  const base = G.online ? (G.onlineThree ? tr("온라인 3인", "Online 3") : tr("온라인", "Online"))
     : (G.threePlayer ? tr("3인 대전", "3 Players")
        : G.vsAi ? tr("AI 대전", "AI") : tr("2인 대전", "2 Players"));
   const kind = G.swapHomes ? tr(" · 노란색 집 바꾸기", " · Yellow Swap")
@@ -1567,10 +1567,7 @@ function updateBanner() {
         + " 🟡" + (G.rosterJoined.includes("Y") ? "✓" : tr("대기", "wait"));
       sub = tr("방 ", "Room ") + G.roomCode + " · " + roster + "  ·  " + sub;
     } else if (G.online) {
-      sub = tr("방 ", "Room ") + G.roomCode + " · " + tr("나는 ", "You are ")
-          + (G.myColor === RED ? tr("빨간 말", "Red")
-             : G.myColor === YELLOW ? tr("노란 말", "Yellow") : tr("파란 말", "Blue"))
-          + " · " + (G.waitingOpponent ? tr("상대 대기 중", "waiting")
+      sub = tr("방 ", "Room ") + G.roomCode + " · " + (G.waitingOpponent ? tr("상대 대기 중", "waiting")
                                        : tr("상대 입장 ✓", "joined ✓"))
           + "  ·  " + sub;
     }
@@ -1817,7 +1814,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.30", "Version 2.6.30") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.31", "Version 2.6.31") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

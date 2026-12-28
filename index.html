@@ -1,17 +1,34 @@
+<!-- ============================================================
+     다이아몬드 게임 웹 버전 (단일 HTML 파일)
+     화면(HTML/CSS)과 게임 로직(JavaScript)이 한 파일에 들어 있다.
+     좌표계: 육각 보드 축좌표(q, r), 세 번째 축 s = -q-r. 구멍 121개.
+     주의: 아래 주석은 이해를 돕기 위한 설명이며 동작에는 영향을 주지 않는다.
+     ============================================================ -->
 <!DOCTYPE html>
+<!-- [상세주석] 화면 요소 <html> 시작 -->
 <html lang="ko">
+<!-- [상세주석] 화면 요소 <head> 시작 -->
 <head>
+<!-- [상세주석] 화면 요소 <meta> 시작 -->
 <meta charset="utf-8">
+<!-- [상세주석] 화면 요소 <meta> 시작 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- [상세주석] 화면 요소 <meta> 시작 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
+<!-- [상세주석] 화면 요소 <meta> 시작 -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- [상세주석] 화면 요소 <meta> 시작 -->
 <meta name="apple-mobile-web-app-title" content="다이아몬드">
+<!-- [상세주석] 화면 요소 <meta> 시작 -->
 <meta name="theme-color" content="#fdf6e9">
+<!-- [상세주석] 화면 요소 <title> 시작 -->
 <title>다이아몬드 게임</title>
+<!-- [상세주석] 화면 요소 <link> 시작 -->
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23fdf6e9'/%3E%3Cpolygon points='90,18 150,54 150,126 90,162 30,126 30,54' fill='%23ffc400'/%3E%3Ccircle cx='90' cy='90' r='26' fill='%23d63a2c' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; padding:0; height:100%; overscroll-behavior:none; }
+  /* [상세주석] 아래 CSS 규칙: body 요소의 모양/배치를 정한다. */
   body {
     font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     background: linear-gradient(#fdf8ee, #f0e8d6);
@@ -25,6 +42,7 @@
            text-shadow:1px 2px 2px rgba(161,110,41,.45); line-height:1.15; }
   #subtitle { font-family:Georgia, serif; font-style:italic; font-size:13px;
               letter-spacing:2px; color:rgba(110,92,69,.65); white-space:nowrap; }
+  /* [상세주석] 아래 CSS 규칙: button 요소의 모양/배치를 정한다. */
   button {
     font-family:inherit; font-weight:700; color:#4a3821; cursor:pointer;
     background:linear-gradient(#fffdf5, #e8dbbf); border:1px solid #c4aa80;
@@ -67,6 +85,7 @@
   .dlgbtns { display:flex; gap:8px; margin-top:14px; }
   .dlgbtns button { flex:1; height:48px; font-size:15px; }
   .dlgbtns .primary { background:linear-gradient(#ffe6aa, #f8cd6e); border-color:#c48414; }
+  /* [상세주석] 아래 CSS 규칙: input[type=text], input[type=number] 요소의 모양/배치를 정한다. */
   input[type=text], input[type=number] {
     flex:1; height:46px; font-size:17px; padding:0 12px; border:1px solid #c4aa80;
     border-radius:12px; background:#fff; min-width:0;
@@ -77,187 +96,308 @@
   .note { font-size:12px; color:#78664f; margin-top:10px; }
 </style>
 </head>
+<!-- [상세주석] 화면 요소 <body> 시작 -->
 <body>
+<!-- [상세주석] 화면 요소 <header> 시작 -->
 <header>
+  <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="title">다이아몬드 게임</div>
+  <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="subtitle">Chinese Checkers</div>
 </header>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div id="banner">
+  <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="bannerTitle"></div>
+  <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="bannerSub"></div>
 </div>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div id="boardWrap"><canvas id="board"></canvas></div>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div class="menurow">
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="pauseBtn"></button>
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="modeBtn"></button>
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="newBtn"></button>
 </div>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div class="menurow">
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="undoBtn"></button>
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="zoomBtn"></button>
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="rotateBtn"></button>
 </div>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div class="menurow">
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="helpBtn"></button>
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="screenBtn"></button>
+  <!-- [상세주석] 화면 요소 <button> 시작 -->
   <button id="settingsBtn"></button>
 </div>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div id="toast"></div>
+<!-- [상세주석] 화면 요소 <div> 시작 -->
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
 
 <script>
 "use strict";
+// [상세주석] 빨간 말 색상 코드(1)
 const RED = 1, BLUE = 2, YELLOW = 3;
+// [상세주석] 육각 보드에서 이웃 칸으로 가는 여섯 방향 벡터(q,r 좌표 변화량)
 const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+// [상세주석] 좌표를 'q,r' 문자열 키로 바꾼다
 const key = p => p.q + "," + p.r;
+// [상세주석] 보드에 있는 전체 구멍(121개) 좌표 목록
 const holes = [];
+// [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
 for (let q = -8; q <= 8; q++) for (let r = -8; r <= 8; r++) {
   const s = -q - r;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (Math.abs(s) > 8) continue;
   let inside = 0;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (Math.abs(q) <= 4) inside++;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (Math.abs(r) <= 4) inside++;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (Math.abs(s) <= 4) inside++;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (inside >= 2) holes.push({q, r});
 }
+// [상세주석] 구멍 존재 여부를 빠르게 찾기 위한 집합
 const holeSet = new Set(holes.map(key));
 
+// [상세주석] 웹 게임 전체 상태를 담는 객체
 const G = {
+  // [상세주석] 좌표→말 색상 매핑. 현재 말 배치 전체를 담는다
   pieces: new Map(), turn: RED, moveCount: 0,
+  // [상세주석] AI 대전 여부
   vsAi: true, swapHomes: false, pieceCount: 15, threePlayer: false,
+  // [상세주석] 온라인 대전 중인지 여부
   online: false, isHost: false, waitingOpponent: false, myColor: RED, roomCode: "",
+  // [상세주석] 게임 종료 여부
   gameOver: false, aiThinking: false, selected: null, legal: new Set(),
+  // [상세주석] 마지막 이동의 출발 좌표
   lastFrom: null, lastTo: null,
+  // [상세주석] 일시정지 상태 여부(시작 전 포함)
   paused: true, started: false,
+  // [상세주석] 영어 표시 여부(false면 한국어)
   english: localStorage.getItem("english") === "1",
+  // [상세주석] 공격 제한시간(초). 0이면 제한 없음
   timeLimitSec: parseInt(localStorage.getItem("timeLimitSec") || "0", 10),
+  // [상세주석] 갈 수 있는 길 힌트 표시 여부
   showHints: localStorage.getItem("showHints") !== "0",
+  // [상세주석] AI 난이도(0 쉬움, 1 보통, 2 어려움)
   aiLevel: parseInt(localStorage.getItem("aiLevel") || "2", 10),
+  // [상세주석] 화면 방향 설정(0 자동, 1 세로 고정, 2 가로 고정)
   orientationMode: parseInt(localStorage.getItem("orientationMode") || "1", 10),
+  // [상세주석] 효과음 켜기 여부
   moveSound: localStorage.getItem("moveSound") !== "0",
+  // [상세주석] 이동 애니메이션 켜기 여부
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
+  // [상세주석] 입체 보기 켜기 여부
   view3d: localStorage.getItem("view3d") !== "0",
+  // [상세주석] 그래픽 품질 고급 여부
   gfxHigh: localStorage.getItem("gfxHigh") === "1",
+  // [상세주석] 애니메이션 한 칸 이동 시간(밀리초, 설정 슬라이더 값)
   animSegMs: parseInt(localStorage.getItem("animSegMs") || "380", 10),
+  // [상세주석] 온라인 3인 대전 여부
   onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0, displayRotDeg: 0,
+  // [상세주석] 화면유지 켜기 여부
   keepScreenOn: true,
+  // [상세주석] 갈 수 없는 곳을 눌렀을 때 빨간 표시를 할 좌표
   invalidMark: null, invalidUntil: 0,
+  // [상세주석] 무르기를 위한 이전 상태 기록(스택)
   history: [], gameStartedAt: Date.now(), turnDeadlineAt: 0, timerTurnKey: "",
+  // [상세주석] 일시정지를 시작한 시각
   pauseStartedAt: 0, pauseRemaining: 0, applyingRemote: false,
+  // [상세주석] 내 기기 식별자(내가 보낸 메시지 무시용)
   myId: Math.floor(Math.random() * 0xffffffff).toString(16),
+  // [상세주석] 온라인 중계(MQTT/예비 중계) 연결 객체
   mqtt: null, winnerMessage: ""
 };
+// [상세주석] 한국어/영어 문구 중 현재 언어에 맞는 것을 고른다
 function tr(ko, en) { return G.english ? en : ko; }
 
 // ---------- Camps ----------
+// [상세주석] 좌표가 지정한 진영 안에 있는지 검사한다
 function inCamp(camp, p) {
   const s = -p.q - p.r;
+  // [상세주석] 값에 따라 경우를 나눠 처리한다.
   switch (camp) {
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Ytop": return p.r <= -4 && p.q >= 0 && p.q <= 4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Ybot": return p.r >= 4 && p.q >= -4 && p.q <= 0;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Rul": return s >= 4 && p.r >= -4 && p.r <= 0;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Rlr": return s <= -4 && p.r >= 0 && p.r <= 4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Bur": return p.q >= 4 && s >= -4 && s <= 0;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Bll": return p.q <= -4 && s >= 0 && s <= 4;
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return false;
 }
+// [상세주석] 색상별 시작 진영 이름을 돌려준다
 function startCamp(c) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.threePlayer) return c === RED ? "Rul" : c === BLUE ? "Bur" : "Ybot";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (c === YELLOW) return "Ybot";
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return G.swapHomes ? (c === RED ? "Ybot" : "Ytop") : (c === RED ? "Rlr" : "Bll");
 }
+// [상세주석] 색상별 목표 진영 이름을 돌려준다
 function goalCamp(c) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.threePlayer) return c === RED ? "Rlr" : c === BLUE ? "Bll" : "Ytop";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (c === YELLOW) return "Ytop";
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return G.swapHomes ? (c === RED ? "Ytop" : "Ybot") : (c === RED ? "Rul" : "Bur");
 }
+// [상세주석] 다음 차례 색상을 돌려준다
 function nextTurn(c) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.threePlayer) return c === RED ? BLUE : RED;
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return c === RED ? BLUE : (c === BLUE ? YELLOW : RED);
 }
+// [상세주석] 좌표가 진영 경계(첫 줄)인지 검사한다
 function isBoundary(camp, p) {
   const s = -p.q - p.r;
+  // [상세주석] 값에 따라 경우를 나눠 처리한다.
   switch (camp) {
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Ytop": return p.r === -4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Ybot": return p.r === 4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Rul": return s === 4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Rlr": return s === -4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Bur": return p.q === 4;
+    // [상세주석] 위 switch의 한 경우에 해당할 때 실행한다.
     case "Bll": return p.q === -4;
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return false;
 }
+// [상세주석] 그 색상 말이 최종 도착지로 설 수 있는 자리인지 검사한다(다른 진영 안쪽 금지 등)
 function allowedFinal(color, p) {
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const camp of ["Ytop","Ybot","Rul","Rlr","Bur","Bll"]) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (camp === startCamp(color) || camp === goalCamp(color)) continue;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (inCamp(camp, p) && !isBoundary(camp, p)) return false;
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return true;
 }
+// [상세주석] 17개 모드에서 앞줄 양옆에 추가되는 자리 좌표
 function extraHoles(camp) {
   const b = holes.filter(p => inCamp(camp, p) && isBoundary(camp, p))
                  .sort((a, b2) => a.q - b2.q || a.r - b2.r);
   const out = [];
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (b.length >= 2) {
     const f = b[0], s2 = b[1], l = b[b.length-1], bl = b[b.length-2];
     const e1 = {q: f.q - (s2.q - f.q), r: f.r - (s2.r - f.r)};
     const e2 = {q: l.q + (l.q - bl.q), r: l.r + (l.r - bl.r)};
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (holeSet.has(key(e1))) out.push(e1);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (holeSet.has(key(e2))) out.push(e2);
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return out;
 }
+// [상세주석] 그 색상에게 배정된 추가 자리
 function designatedExtras(color) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.pieceCount !== 17) return [];
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return extraHoles(startCamp(color)).concat(extraHoles(goalCamp(color)));
 }
+// [상세주석] 진영 안 구멍 목록(17개 모드면 추가 자리 포함)
 function campHoles(camp, withExtras) {
   let out = holes.filter(p => inCamp(camp, p));
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (withExtras) out = out.concat(extraHoles(camp));
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return out;
 }
+// [상세주석] 선택한 말이 갈 수 있는 모든 도착지(옆 칸+연속 점프)를 구한다
 function legalDestinations(color, from) {
   const out = new Set();
   const extras = new Set(designatedExtras(color).map(key));
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const [dq, dr] of DIRS) {
     const adj = {q: from.q + dq, r: from.r + dr};
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (holeSet.has(key(adj)) && !G.pieces.has(key(adj))
         && (allowedFinal(color, adj) || extras.has(key(adj)))) out.add(key(adj));
   }
   const board = new Map(G.pieces);
   board.delete(key(from));
   const stack = [[from, new Set([key(from)])]];
+  // [상세주석] 조건이 참인 동안 반복 처리한다.
   while (stack.length) {
     const [cur, visited] = stack.pop();
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const [dq, dr] of DIRS) {
       const adj = {q: cur.q + dq, r: cur.r + dr};
       const land = {q: cur.q + dq*2, r: cur.r + dr*2};
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!holeSet.has(key(adj)) || !board.has(key(adj))) continue;
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!holeSet.has(key(land)) || board.has(key(land)) || visited.has(key(land))) continue;
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (allowedFinal(color, land) || extras.has(key(land))) out.add(key(land));
       const v2 = new Set(visited); v2.add(key(land));
       stack.push([land, v2]);
     }
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return out;
 }
+// [상세주석] 그 색상이 목표 진영을 채워 이겼는지 검사한다
 function hasWon(color) {
   const goal = campHoles(goalCamp(color), G.pieceCount === 17);
   let own = 0, filled = 0;
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const p of goal) {
     const c = G.pieces.get(key(p));
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (c) { filled++; if (c === color) own++; }
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return filled === goal.length && own >= goal.length - 2;
 }
 
 // ---------- Game flow ----------
+// [상세주석] 말을 초기 배치로 되돌리고 새 게임을 준비한다(바로 시작하지 않음)
 function newGame() {
   G.pieces = new Map();
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const p of campHoles(startCamp(RED), G.pieceCount === 17)) G.pieces.set(key(p), RED);
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const p of campHoles(startCamp(BLUE), G.pieceCount === 17)) G.pieces.set(key(p), BLUE);
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.threePlayer) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const p of campHoles(startCamp(YELLOW), false)) G.pieces.set(key(p), YELLOW);
   }
   G.turn = RED; G.moveCount = 0; G.gameOver = false; G.gameOverShown = false; G.aiThinking = false; G.undoCounts = [0,0,0,0]; G.winnerColor = 0; G.lastMover = 0;
@@ -267,24 +407,34 @@ function newGame() {
   G.started = false; G.paused = true;
   refreshTurnTimer();
   updateUI();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("NEW");
 }
+// [상세주석] 현재 상태(차례/이동수/말 배치)를 문자열로 직렬화한다(기록·온라인 전송용)
 function encode() {
   let sb = G.turn + ";" + G.moveCount + ";";
   const keys = [...G.pieces.keys()].sort();
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const k of keys) sb += k + "," + G.pieces.get(k) + "|";
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return sb;
 }
+// [상세주석] 직렬화된 문자열을 현재 상태로 복원한다
 function decode(code) {
   const parts = code.split(";");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (parts.length < 2) return;
   G.turn = parseInt(parts[0], 10) || RED;
   G.moveCount = parseInt(parts[1], 10) || 0;
   G.pieces = new Map();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (parts.length > 2) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const item of parts[2].split("|")) {
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!item) continue;
       const f = item.split(",");
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (f.length === 3) G.pieces.set(f[0] + "," + f[1], parseInt(f[2], 10));
     }
   }
@@ -292,60 +442,90 @@ function decode(code) {
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer();
 }
+// [상세주석] 설명 칸에 보여줄 무르기 횟수 문구 만들기
 function undoText() {
   const c = G.undoCounts || [0,0,0,0];
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online) return tr("↩ 내 무르기 ", "↩ My undo ") + c[G.myColor] + "/5";
   let s = "↩ 🔴" + c[RED] + "/5 🔵" + c[BLUE] + "/5";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.threePlayer) s += " 🟡" + c[YELLOW] + "/5";
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return s;
 }
+// [상세주석] 무르기 실행/요청 처리(온라인은 상대 승인 필요)
 function undo() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.aiThinking || G.history.length === 0) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if ((G.undoCounts || [0,0,0,0])[G.myColor] >= 5) { toast(tr("무르기는 한 판에 5번까지만 할 수 있어요", "Undo is limited to 5 times per game")); return; }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.lastMover !== G.myColor || G.turn === G.myColor) {
       toast(tr("내가 둔 뒤 상대가 두기 전에만 무를 수 있어요",
                "You can undo only after your move, before your opponent moves"));
+      // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
       return;
     }
     sendSync("UNDO_REQ");
     toast(tr("상대에게 무르기 승인을 요청했어요", "Undo approval requested"));
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   const undoColor = G.lastMover || G.turn;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if ((G.undoCounts || [0,0,0,0])[undoColor] >= 5) { toast(tr("무르기는 한 판에 5번까지만 할 수 있어요", "Undo is limited to 5 times per game")); return; }
   G.undoCounts[undoColor]++;
   decode(G.history.pop());
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && G.turn === BLUE && G.history.length) decode(G.history.pop());
   updateUI();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("STATE");
 }
+// [상세주석] 상대 무르기 요청을 승인한다는 신호를 보낸다
 function approveUndo() { closeSheet(); sendSync("UNDO_OK"); }
+// [상세주석] 상대 무르기 요청을 거절한다는 신호를 보낸다
 function declineUndo() { closeSheet(); sendSync("UNDO_NO"); }
+// [상세주석] 보드 칸을 눌렀을 때 선택/이동/힌트 표시를 처리한다
 function onTap(p) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused || G.gameOver || G.aiThinking) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && G.turn === BLUE) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.selected && G.legal.has(key(p))) { doMove(G.selected, p); return; }
   const c = G.pieces.get(key(p));
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.showHints && G.selected && !G.legal.has(key(p)) && c !== G.turn) {
     G.invalidMark = p; G.invalidUntil = Date.now() + 800;
     toast(tr("갈 수 없는 곳이에요", "You cannot move there"));
     draw();
     setTimeout(draw, 850);
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (c === G.turn) {
     G.selected = p;
     G.legal = legalDestinations(G.turn, p);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.legal.size === 0) toast(tr("이 말은 움직일 곳이 없어요", "This piece cannot move"));
     draw();
   }
 }
+// [상세주석] 웹 효과음 재생용 오디오 컨텍스트
 let audioCtx = null;
+// [상세주석] 판 돌리기 효과음을 낸다
 function playRotateSound() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.moveSound) return;
+  // [상세주석] 오류가 날 수 있는 코드를 감싸 보호한다.
   try {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -359,9 +539,12 @@ function playRotateSound() {
     o.stop(audioCtx.currentTime + 0.42);
   } catch (e) {}
 }
+// [상세주석] 판 회전을 목표 각도까지 부드럽게 애니메이션한다
 function animateRotationTo(newManual, forward) {
   let delta = ((newManual - G.displayRotDeg) % 360 + 360) % 360;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!forward && delta > 180) delta -= 360;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (delta === 0) return;
   G.manualRotDeg = ((newManual % 360) + 360) % 360;
   playRotateSound();
@@ -374,14 +557,20 @@ function animateRotationTo(newManual, forward) {
     fr = fr < 0.5 ? 2 * fr * fr : 1 - Math.pow(-2 * fr + 2, 2) / 2;
     G.displayRotDeg = from + delta * fr;
     draw();
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (frame < frames) requestAnimationFrame(step);
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else { G.displayRotDeg = G.manualRotDeg; draw(); }
   };
   requestAnimationFrame(step);
 }
+// [상세주석] 말 이동 효과음을 낸다(점프면 다른 소리)
 function playMoveSound(jump) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.moveSound) return;
+  // [상세주석] 오류가 날 수 있는 코드를 감싸 보호한다.
   try {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -394,40 +583,56 @@ function playMoveSound(jump) {
     o.stop(audioCtx.currentTime + 0.16);
   } catch (e) {}
 }
+// [상세주석] 출발지에서 도착지까지 실제 이동 경로(점프 순서)를 찾는다(너비우선탐색)
 function legalPath(color, from, to) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (hexDist(from, to) === 1) return [from, to];
   const board = new Map(G.pieces);
   board.delete(key(from));
   const queue = [[from, [from]]];
   const seen = new Set([key(from)]);
+  // [상세주석] 조건이 참인 동안 반복 처리한다.
   while (queue.length) {
     const [cur, path] = queue.shift();
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const [dq, dr] of DIRS) {
       const adj = {q: cur.q + dq, r: cur.r + dr};
       const land = {q: cur.q + dq*2, r: cur.r + dr*2};
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!holeSet.has(key(adj)) || !board.has(key(adj))) continue;
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!holeSet.has(key(land)) || board.has(key(land)) || seen.has(key(land))) continue;
       const np = path.concat([land]);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (land.q === to.q && land.r === to.r) return np;
       seen.add(key(land));
       queue.push([land, np]);
     }
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return [from, to];
 }
+// [상세주석] 내 이동 애니메이션이 끝난 뒤 AI가 움직이도록 기다릴 시간 계산
 function aiDelayMs() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.anim) {
     const remain = (G.anim.path.length - 1) * G.anim.segFrames - G.anim.frame;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (remain > 0) return Math.max(650, remain * 16.7 + 250);
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return 650;
 }
+// [상세주석] 말 이동 애니메이션을 시작한다(경로 따라 한 칸씩)
 function startAnim(color, path) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.moveAnim || !path || path.length < 2) { G.anim = null; return; }
   G.anim = {color, path, frame: 0, lastTs: 0, emaDelta: 1,
             segFrames: Math.max(4, Math.round(G.animSegMs / 16.7 * (Math.min(screen.width, screen.height) >= 600 ? 0.55 : 1))), sounded: 0};
   const step = (ts) => {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!G.anim) return;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.anim.lastTs) {
       const delta = (ts - G.anim.lastTs) / 16.7;
       G.anim.emaDelta = G.anim.emaDelta * 0.8 + delta * 0.2;
@@ -436,16 +641,20 @@ function startAnim(color, path) {
     } else G.anim.frame += 1;
     G.anim.lastTs = ts;
     const seg = Math.floor(G.anim.frame / G.anim.segFrames);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (seg > G.anim.sounded && seg < G.anim.path.length - 1) {
       G.anim.sounded = seg;
       playMoveSound(true);
     }
     draw();
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.anim && G.anim.frame < (G.anim.path.length - 1) * G.anim.segFrames) requestAnimationFrame(step);
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else { G.anim = null; draw(); }
   };
   requestAnimationFrame(step);
 }
+// [상세주석] 말을 실제로 옮기고 애니메이션·승리 판정·차례 넘김을 처리한다
 function doMove(from, to) {
   const color0 = G.pieces.get(key(from)) || G.turn;
   const path = legalPath(color0, from, to);
@@ -457,6 +666,7 @@ function doMove(from, to) {
   G.lastFrom = from; G.lastTo = to; G.lastMover = color;
   startAnim(color, path);
   G.selected = null; G.legal = new Set();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (hasWon(color)) {
     G.gameOver = true;
     G.winnerColor = color;
@@ -464,86 +674,114 @@ function doMove(from, to) {
       : color === YELLOW ? tr("노란 말이 이겼어요!", "Yellow wins!")
       : (G.vsAi ? tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!") : tr("파란 말이 이겼어요!", "Blue wins!"));
     updateUI();
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.online && !G.applyingRemote) sendSync("STATE");
     showGameOver();
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   endTurn();
 }
+// [상세주석] 차례를 다음 사람으로 넘기고 타이머/온라인 동기화를 처리한다
 function endTurn() {
   G.moveCount++;
   G.turn = nextTurn(G.turn);
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer();
   updateUI();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("STATE");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && G.turn === BLUE && !G.gameOver) {
     G.aiThinking = true; updateUI();
     setTimeout(aiMove, aiDelayMs());
   }
 }
+// [상세주석] 두 좌표 사이 육각 거리(칸 수)를 구한다
 function hexDist(a, b) {
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return (Math.abs(a.q-b.q) + Math.abs(a.r-b.r) + Math.abs((-a.q-a.r)-(-b.q-b.r))) / 2;
 }
+// [상세주석] AI 평가: 그 색상 말들이 목표에 얼마나 가까운지 점수화한다
 function evaluateColor(color) {
   const goals = campHoles(goalCamp(color), G.pieceCount === 17);
   let score = 0, maxDist = 0, inGoal = 0;
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const [k, c] of G.pieces) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (c !== color) continue;
     const [q, r] = k.split(",").map(Number);
     const p = {q, r};
     const d = Math.min(...goals.map(g => hexDist(p, g)));
     score -= d * 10 + d * d * 0.6;
     maxDist = Math.max(maxDist, d);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (goals.some(g => g.q === q && g.r === r)) { score += 45; inGoal++; }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (inCamp(startCamp(color), p)) score -= 25;
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return score - maxDist * 34 + inGoal * inGoal * 5;
 }
+// [상세주석] AI 평가: 상대의 가장 좋은 응수가 얻는 이득을 추정한다
 function bestReplyGain(color) {
   const base = evaluateColor(color);
   let best = 0;
   const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const from of mine) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const tk of legalDestinations(color, from)) {
       G.pieces.delete(key(from));
       G.pieces.set(tk, color);
       let gain = evaluateColor(color) - base;
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (hasWon(color)) gain += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), color);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (gain > best) best = gain;
     }
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return best;
 }
+// [상세주석] AI 평가: 사다리(연속 점프 발판) 형성에 주는 보너스 점수
 function ladderBonus(color) {
   const goals = campHoles(goalCamp(color), G.pieceCount === 17);
   const distTo = p => Math.min(...goals.map(g => hexDist(p, g)));
   let bonus = 0;
   const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const from of mine) {
     const dFrom = distTo(from);
     let bestGain = 0;
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const tk of legalDestinations(color, from)) {
       const [q, r] = tk.split(",").map(Number);
       bestGain = Math.max(bestGain, dFrom - distTo({q, r}));
     }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (bestGain >= 2) bonus += bestGain * 3;
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return bonus;
 }
+// [상세주석] AI가 검토할 후보 이동 목록을 추린다
 function candidateMoves(color, limit) {
   const scored = [];
   const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const from of mine) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const tk of legalDestinations(color, from)) {
       G.pieces.delete(key(from));
       G.pieces.set(tk, color);
       let sc = evaluateColor(color);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (hasWon(color)) sc += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), color);
@@ -552,27 +790,38 @@ function candidateMoves(color, limit) {
     }
   }
   scored.sort((a, b) => b.sc - a.sc);
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return scored.slice(0, limit);
 }
+// [상세주석] AI 탐색에서 현재 국면 가치를 계산한다
 function positionValue() {
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return evaluateColor(BLUE) - evaluateColor(RED) * 0.85
     + ladderBonus(BLUE) - ladderBonus(RED) * 0.7;
 }
+// [상세주석] AI 탐색(앞수 읽기)에서 국면 가치를 계산한다
 function searchValue() {
   let best = -1e18;
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const mv of candidateMoves(BLUE, 10)) {
     G.pieces.delete(key(mv.from));
     G.pieces.set(key(mv.to), BLUE);
     const v = hasWon(BLUE) ? 100000 : positionValue();
     G.pieces.delete(key(mv.to));
     G.pieces.set(key(mv.from), BLUE);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (v > best) best = v;
   }
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return best;
 }
+// [상세주석] AI 차례 이동을 계산해 실행한다(난이도별 탐색, 시간 상한 있음)
 function aiMove() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.anim && G.anim.frame < (G.anim.path.length - 1) * G.anim.segFrames) { setTimeout(aiMove, 200); return; }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused) { setTimeout(aiMove, 400); return; }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
   G.history.push(encode());
   let bestFrom = null, bestTo = null, bestScore = -1e18;
@@ -580,12 +829,15 @@ function aiMove() {
   const blues = [...G.pieces.entries()].filter(([, c]) => c === BLUE)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; })
     .sort(() => Math.random() - 0.5);
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const from of blues) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const tk of legalDestinations(BLUE, from)) {
       const [q, r] = tk.split(",").map(Number);
       G.pieces.delete(key(from));
       G.pieces.set(tk, BLUE);
       let sc = evaluateColor(BLUE) + ladderBonus(BLUE);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (hasWon(BLUE)) sc += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), BLUE);
@@ -595,23 +847,29 @@ function aiMove() {
   scored.sort((a, b) => b.sc - a.sc);
   const budgetEnd = Date.now() + 2500;
   const searchCount = G.aiLevel === 2 ? Math.min(12, scored.length) : scored.length;
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (let idx = 0; idx < searchCount; idx++) {
     const from = scored[idx].from, to = scored[idx].to;
     G.pieces.delete(key(from));
     G.pieces.set(key(to), BLUE);
     let sc;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.aiLevel === 2) {
       sc = positionValue();
       let worst = 1e18;
+      // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
       for (const reply of candidateMoves(RED, 6)) {
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (Date.now() > budgetEnd) break;
         G.pieces.delete(key(reply.from));
         G.pieces.set(key(reply.to), RED);
         const v = hasWon(RED) ? -100000 : searchValue();
         G.pieces.delete(key(reply.to));
         G.pieces.set(key(reply.from), RED);
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (v < worst) worst = v;
       }
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (worst < 1e17) sc = worst;
       sc += Math.random() * 0.3;
     } else if (G.aiLevel === 1) {
@@ -620,18 +878,24 @@ function aiMove() {
     } else {
       sc = evaluateColor(BLUE) + Math.random() * 6;
     }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (hasWon(BLUE)) sc += 100000;
     G.pieces.delete(key(to));
     G.pieces.set(key(from), BLUE);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = to; }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.aiLevel === 2 && Date.now() > budgetEnd && bestFrom) break;
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!bestFrom && scored.length) { bestFrom = scored[0].from; bestTo = scored[0].to; }
   G.aiThinking = false;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!bestFrom) {
     toast(tr("AI가 움직일 곳이 없어 차례를 넘겨요", "AI has no move and passes"));
     G.moveCount++; G.turn = RED; G.timerTurnKey = "";
     refreshTurnTimer(); updateUI();
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   const aiPath = legalPath(bestFrom, bestTo);
@@ -640,11 +904,13 @@ function aiMove() {
   startAnim(BLUE, aiPath);
   playMoveSound(hexDist(bestFrom, bestTo) > 1);
   G.lastFrom = bestFrom; G.lastTo = bestTo;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (hasWon(BLUE)) {
     G.gameOver = true;
     G.winnerColor = BLUE;
     G.winnerMessage = tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!");
     updateUI(); showGameOver();
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   G.moveCount++; G.turn = RED; G.timerTurnKey = "";
@@ -652,20 +918,28 @@ function aiMove() {
 }
 
 // ---------- Pause / timer ----------
+// [상세주석] 시작/멈춤을 전환한다(온라인이면 상대와 동기화)
 function togglePause() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused) resumeGame(); else pauseGame();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("PAUSE");
 }
+// [상세주석] 게임을 일시정지한다(경과·제한시간 정지)
 function pauseGame() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused || G.gameOver) return;
   G.paused = true;
   G.pauseStartedAt = Date.now();
   G.pauseRemaining = G.turnDeadlineAt ? Math.max(0, G.turnDeadlineAt - Date.now()) : 0;
   updateUI();
 }
+// [상세주석] 일시정지를 풀고 게임을 재개한다
 function resumeGame() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.paused) return;
   G.paused = false;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.started) {
     G.started = true;
     G.gameStartedAt = Date.now();
@@ -673,34 +947,49 @@ function resumeGame() {
     refreshTurnTimer();
   } else {
     G.gameStartedAt += Date.now() - G.pauseStartedAt;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.timeLimitSec > 0 && G.pauseRemaining > 0) {
       G.turnDeadlineAt = Date.now() + G.pauseRemaining;
     }
   }
   updateUI();
 }
+// [상세주석] 차례 제한시간 타이머를 다시 건다
 function refreshTurnTimer() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused || G.timeLimitSec <= 0 || G.gameOver || (G.vsAi && G.turn === BLUE)) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!G.paused) G.turnDeadlineAt = 0;
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   const k = G.turn + "/" + G.moveCount + "/" + (G.online ? G.roomCode : "");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (k !== G.timerTurnKey) {
     G.timerTurnKey = k;
     G.turnDeadlineAt = Date.now() + G.timeLimitSec * 1000;
   }
 }
 setInterval(() => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused || G.timeLimitSec <= 0 || G.gameOver) return;
   refreshTurnTimer();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.turnDeadlineAt && Date.now() >= G.turnDeadlineAt) onTurnTimeout();
+  // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
   else updateBanner();
 }, 200);
+// [상세주석] 제한시간이 다 됐을 때 차례를 자동으로 넘긴다
 function onTurnTimeout() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.timeLimitSec <= 0 || !G.turnDeadlineAt) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.aiThinking || (G.vsAi && G.turn === BLUE)) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gameOver || G.aiThinking) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && G.turn === BLUE) return;
   toast(tr("시간이 다 돼서 차례가 넘어갑니다", "Time up — turn passes"));
   G.history.push(encode());
@@ -708,37 +997,51 @@ function onTurnTimeout() {
   G.lastFrom = null; G.lastTo = null; G.lastMover = 0;
   endTurn();
 }
+// [상세주석] 경과 시간을 분:초 문자열로 만든다
 function elapsedText() {
   const sec = Math.max(0, Math.floor((Date.now() - G.gameStartedAt) / 1000));
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 }
 
 // ---------- Online (MQTT over WebSocket) ----------
+// [상세주석] 대전 방식을 바꾸고 새 게임을 준비한다
 function setMode(vsAi, swap, count, three) {
   G.vsAi = vsAi; G.swapHomes = swap; G.pieceCount = count;
   G.threePlayer = !!three;
   stopOnline();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.started) G.started = true;
   newGame();
 }
+// [상세주석] 모드에 따라 자동으로 돌리는 판 각도
 function autoRotationDeg() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.swapHomes && G.myColor === BLUE) return 180;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online) return 60;
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return 0;
 }
+// [상세주석] 화면에 적용할 전체 판 회전 각도(자동+수동)
 function boardRotationDeg() { return autoRotationDeg() + G.displayRotDeg; }
+// [상세주석] 판이 회전된 상태인지 여부
 function boardRotated() { return boardRotationDeg() !== 0; }
+// [상세주석] 온라인 방 만들기/참가를 시작한다(연결 수립)
 function startOnline(host) {
   stopOnline();
   G.online = true; G.isHost = host;
   G.guestColors = {};
   G.rosterJoined = host ? "R" : "";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (host) {
     G.onlineThree = G.threePlayer;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.onlineThree) { G.swapHomes = false; G.pieceCount = 15; }
   }
   G.myColor = host ? RED : BLUE;
   G.vsAi = false; G.waitingOpponent = true;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.started) G.started = true;
   G.applyingRemote = true;
   newGame();
@@ -747,17 +1050,23 @@ function startOnline(host) {
   G.mqtt.onMessage = onOnlineMessage;
   G.mqtt.onConnected = () => {
     toast(tr("온라인 방에 연결됐어요", "Connected to the room"));
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!G.isHost) G.mqtt.publish(G.myId + "~HELLO");
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else if (!G.waitingOpponent) sendSync("STATE");
   };
   G.mqtt.start();
   updateUI();
 }
+// [상세주석] 온라인 연결을 끊고 정리한다
 function stopOnline() {
   G.online = false; G.waitingOpponent = false;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.mqtt) { G.mqtt.close(); G.mqtt = null; }
 }
+// [상세주석] 현재 상태를 온라인 상대에게 보낸다(상태 문자열 조립)
 function sendSync(type) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.mqtt) return;
   const remainMs = G.paused ? G.pauseRemaining
     : G.turnDeadlineAt ? Math.max(0, G.turnDeadlineAt - Date.now()) : 0;
@@ -771,18 +1080,27 @@ function sendSync(type) {
                   G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs), G.lastMover || 0, G.showHints ? 1 : 0, Math.max(0, Date.now() - G.gameStartedAt)].join("~"));
 }
 setInterval(() => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.isHost && G.started && !G.waitingOpponent && !G.gameOver) sendSync("SYNC");
 }, 5000);
+// [상세주석] 'q,r' 문자열을 좌표로 바꾼다
 function parsePt(s) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!s) return null;
   const a = s.split(",");
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return a.length === 2 ? {q: parseInt(a[0], 10), r: parseInt(a[1], 10)} : null;
 }
+// [상세주석] 온라인으로 받은 메시지를 해석해 상태에 반영한다
 function onOnlineMessage(msg) {
   const f = msg.split("~");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length < 2 || f[0] === G.myId) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "HELLO") {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.isHost) {
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!(f[0] in G.guestColors)) {
         G.guestColors[f[0]] = Object.keys(G.guestColors).length === 0 ? BLUE : YELLOW;
       }
@@ -799,8 +1117,10 @@ function onOnlineMessage(msg) {
         : tr("상대가 참가했어요", "Opponent joined"));
       updateUI();
     }
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_REQ") {
     openSheet("<h2>" + tr("무르기 요청", "Undo Request") + "</h2>"
       + '<div class="note">' + tr("상대가 방금 둔 수를 무르려고 해요. 승인할까요?",
@@ -808,24 +1128,33 @@ function onOnlineMessage(msg) {
       + '<div class="dlgbtns"><button onclick="declineUndo()">'
       + tr("거절", "Decline") + '</button><button class="primary" onclick="approveUndo()">'
       + tr("승인", "Approve") + "</button></div>");
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_OK") {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.history.length && (G.undoCounts || [0,0,0,0])[G.myColor] < 5) {
       G.undoCounts[G.myColor]++;
       decode(G.history.pop());
       G.lastMover = 0; G.lastFrom = null; G.lastTo = null;
       updateUI(); sendSync("STATE");
     }
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_NO") {
     toast(tr("상대가 무르기를 거절했어요", "Your opponent declined the undo"));
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length < 8) return;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "SYNC") {
     const remoteMoves = parseInt((f[4] || "").split(";")[1], 10) || 0;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (remoteMoves < G.moveCount) return;
   }
   G.applyingRemote = true;
@@ -835,31 +1164,41 @@ function onOnlineMessage(msg) {
   G.lastFrom = parsePt(f[5]);
   G.lastTo = parsePt(f[6]);
   G.gameOver = f[7] === "1";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 8) { G.onlineThree = f[8] === "1"; G.threePlayer = G.onlineThree; }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 9 && f[9].includes(":")) {
     const a = f[9].split(":");
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (a[0] === G.myId) G.myColor = parseInt(a[1], 10);
   }
   G.vsAi = false;
   G.waitingOpponent = f.length > 10 && f[10] === "1";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 11) G.rosterJoined = f[11];
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 12 && !G.isHost) {
     const hostLimit = parseInt(f[12], 10) || 0;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (hostLimit !== G.timeLimitSec) {
       G.timeLimitSec = hostLimit;
       G.turnDeadlineAt = 0; G.timerTurnKey = "";
     }
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 13) {
     G.winnerColor = parseInt(f[13], 10) || 0;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.gameOver && G.winnerColor) {
       G.winnerMessage = G.winnerColor === RED ? tr("빨간 말이 이겼어요!", "Red wins!")
         : G.winnerColor === YELLOW ? tr("노란 말이 이겼어요!", "Yellow wins!")
         : tr("파란 말이 이겼어요!", "Blue wins!");
     }
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 14 && (f[14] || "").includes(",")) {
     const uc = f[14].split(",").map(x => parseInt(x, 10) || 0);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (uc.length >= 3) {
       G.undoCounts = G.undoCounts || [0,0,0,0];
       G.undoCounts[RED] = Math.max(G.undoCounts[RED], uc[0]);
@@ -867,27 +1206,39 @@ function onOnlineMessage(msg) {
       G.undoCounts[YELLOW] = Math.max(G.undoCounts[YELLOW], uc[2]);
     }
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 18) G.lastMover = parseInt(f[18], 10) || 0;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 19 && !G.isHost) G.showHints = f[19] === "1";
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 20) { const el = parseInt(f[20], 10) || 0; if (el > 0) G.gameStartedAt = Date.now() - el; }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 16) {
     const remotePaused = f[15] === "1";
     G.started = f[16] === "1";
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (remotePaused && !G.paused) pauseGame();
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else if (!remotePaused && G.paused) resumeGame();
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (f.length > 17 && G.timeLimitSec > 0) {
       const remain = parseInt(f[17], 10) || 0;
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (remain > 0) {
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (G.paused) G.pauseRemaining = remain;
+        // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
         else G.turnDeadlineAt = Date.now() + remain;
       }
     }
   }
   G.applyingRemote = false;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "STATE" && G.lastFrom && G.lastTo) {
     const dist = hexDist(G.lastFrom, G.lastTo);
     playMoveSound(dist > 1);
     const c = G.pieces.get(key(G.lastTo));
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (c) {
       G.pieces.delete(key(G.lastTo));
       G.pieces.set(key(G.lastFrom), c);
@@ -925,13 +1276,18 @@ class MqttWs {
       .catch(() => this.connect(fallback, 0));
   }
   connect(urls, idx) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.closed) return;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (idx >= urls.length) {
       this.startRelay();
+      // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
       return;
     }
     let ws;
+    // [상세주석] 오류가 날 수 있는 코드를 감싸 보호한다.
     try { ws = new WebSocket(urls[idx], "mqtt"); }
+    // [상세주석] 위 try에서 난 오류를 받아 처리한다(앱 종료 방지 등).
     catch (e) { this.connect(urls, idx + 1); return; }
     this.ws = ws;
     ws.binaryType = "arraybuffer";
@@ -946,7 +1302,9 @@ class MqttWs {
     ws.onerror = () => { try { ws.close(); } catch (e) {} };
     ws.onclose = () => {
       this.connected = false;
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (this.pingTimer) clearInterval(this.pingTimer);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!this.closed) this.connect(urls, idx + 1);
     };
   }
@@ -956,6 +1314,7 @@ class MqttWs {
     out[0] = (bytes.length >> 8) & 0xff;
     out[1] = bytes.length & 0xff;
     out.set(bytes, 2);
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return out;
   }
   packet(type, body) {
@@ -964,14 +1323,17 @@ class MqttWs {
     do {
       let digit = len % 128;
       len = Math.floor(len / 128);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (len > 0) digit |= 0x80;
       head.push(digit);
     } while (len > 0);
     const out = new Uint8Array(head.length + body.length);
     out.set(head); out.set(body, head.length);
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return out;
   }
   send(data) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(data);
   }
   sendConnect() {
@@ -992,12 +1354,15 @@ class MqttWs {
     this.send(this.packet(0x82, body));
   }
   startRelay() {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.closed || this.relayMode) return;
     this.relayMode = true;
     this.connected = true;
     this.relaySince = 0;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.onConnected) this.onConnected();
     const poll = () => {
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (this.closed || !this.relayMode) return;
       fetch("https://freepassid.mycafe24.com/diamond/relay.php?room="
           + this.roomCode + "&since=" + this.relaySince, { cache: "no-store" })
@@ -1012,13 +1377,16 @@ class MqttWs {
     poll();
   }
   publish(msg) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!this.connected) return;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.relayMode) {
       fetch("https://freepassid.mycafe24.com/diamond/relay.php", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: "room=" + this.roomCode + "&msg=" + encodeURIComponent(msg)
       }).catch(() => {});
+      // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
       return;
     }
     const t = this.mqttString(this.topic);
@@ -1031,19 +1399,24 @@ class MqttWs {
     this.closed = true;
     this.connected = false;
     this.relayMode = false;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.pingTimer) clearInterval(this.pingTimer);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (this.ws) { try { this.ws.close(); } catch (e) {} }
   }
   parseBuffer() {
+    // [상세주석] 조건이 참인 동안 반복 처리한다.
     while (this.buffer.length >= 2) {
       let multiplier = 1, remaining = 0, idx = 1, digit = 0;
       do {
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (idx >= this.buffer.length) return;
         digit = this.buffer[idx];
         remaining += (digit & 0x7f) * multiplier;
         multiplier *= 128;
         idx++;
       } while ((digit & 0x80) !== 0);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (this.buffer.length < idx + remaining) return;
       const type = this.buffer[0];
       const body = this.buffer.slice(idx, idx + remaining);
@@ -1052,17 +1425,22 @@ class MqttWs {
     }
   }
   handle(type, body) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (type === 0x20) {
       this.sendSubscribe();
       this.connected = true;
       this.pingTimer = setInterval(() => {
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (this.connected) this.send(this.packet(0xc0, new Uint8Array(0)));
       }, 30000);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (this.onConnected) this.onConnected();
     } else if ((type & 0xf0) === 0x30 && body.length > 2) {
       const tlen = (body[0] << 8) | body[1];
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (body.length > 2 + tlen) {
         const msg = new TextDecoder().decode(body.slice(2 + tlen));
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (this.onMessage) this.onMessage(msg);
       }
     }
@@ -1070,9 +1448,13 @@ class MqttWs {
 }
 
 // ---------- Drawing ----------
+// [상세주석] 보드 그리기 캔버스 요소
 const canvas = document.getElementById("board");
+// [상세주석] 캔버스 2D 그리기 도구
 const ctx = canvas.getContext("2d");
+// [상세주석] 보드 확대 배율
 let zoom = 1, panX = 0, panY = 0;
+// [상세주석] 여섯 진영 삼각형 꼭짓점 좌표
 const campTriangles = [
   [{q:4,r:-8},{q:0,r:-4},{q:4,r:-4}],
   [{q:8,r:-4},{q:4,r:-4},{q:4,r:0}],
@@ -1081,17 +1463,24 @@ const campTriangles = [
   [{q:-8,r:4},{q:-4,r:4},{q:-4,r:0}],
   [{q:-4,r:-4},{q:-4,r:0},{q:0,r:-4}]
 ];
+// [상세주석] 여섯 진영 이름 순서
 const campNames = ["Ytop","Bur","Rlr","Ybot","Bll","Rul"];
+// [상세주석] 여섯 진영 색상 순서
 const campColors = ["#ffc400","#1e5cff","#e63946","#ffc400","#1e5cff","#e63946"];
 
+// [상세주석] 보드 중심/간격 등 그리기 기하 정보를 계산한다
 function boardGeom() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return {w, h, spacing: Math.min(w, h) / 17, cx: w / 2, cy: h / 2};
 }
+// [상세주석] 보드 좌표를 화면 픽셀 좌표로 바꾼다
 function ptXY(p, g) {
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return {x: g.cx + g.spacing * (p.q + p.r * 0.5),
           y: g.cy + g.spacing * p.r * 0.8660254};
 }
+// [상세주석] 화면 크기에 맞게 캔버스를 다시 잡는다
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = canvas.clientWidth * dpr;
@@ -1100,6 +1489,7 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
+// [상세주석] 입체 말(폰 모양) 하나를 그린다
 function drawPawn(x, y, rad, color) {
   ctx.save();
   ctx.translate(x, y);
@@ -1139,6 +1529,7 @@ function drawPawn(x, y, rad, color) {
   ctx.beginPath();
   ctx.ellipse(x - rad * 0.10, y - h - rad * 0.10, rad * 0.10, rad * 0.14, -0.4, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gfxHigh) {
     ctx.beginPath();
     ctx.ellipse(x - rad * 0.38, y - h * 0.55, rad * 0.16, h * 0.38, 0.12, 0, Math.PI * 2);
@@ -1149,6 +1540,7 @@ function drawPawn(x, y, rad, color) {
   }
   ctx.restore();
 }
+// [상세주석] 보드를 화면에 그린다(진영/구멍/말/힌트/배지)
 function draw() {
   const dpr = window.devicePixelRatio || 1;
   const g = boardGeom();
@@ -1162,16 +1554,20 @@ function draw() {
 
   // Hexagon backing
   const R = sp * 7.62;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.view3d) {
     const rot = boardRotationDeg() * Math.PI / 180;
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (let step = 10; step > 0; step--) {
       const off = sp * 0.055 * step;
       const dx = Math.sin(rot) * off / 0.82, dy = Math.cos(rot) * off / 0.82;
       const f = 0.78 + 0.22 * (10 - step) / 10;
       ctx.beginPath();
+      // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
       for (let i = 0; i < 6; i++) {
         const a = (60 * i - 90) * Math.PI / 180;
         const x = g.cx + R * Math.cos(a) + dx, y = g.cy + R * Math.sin(a) + dy;
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
@@ -1182,12 +1578,15 @@ function draw() {
     }
   }
   ctx.beginPath();
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (let i = 0; i < 6; i++) {
     const a = (60 * i - 90) * Math.PI / 180;
     const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.closePath();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gfxHigh) {
     ctx.fillStyle = "#f3debe"; ctx.fill();
   } else {
@@ -1200,6 +1599,7 @@ function draw() {
   ctx.beginPath();
   centre.forEach((p, i) => {
     const pt = ptXY(p, g);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
   });
   ctx.closePath();
@@ -1210,6 +1610,7 @@ function draw() {
     ctx.beginPath();
     tri.forEach((p, j) => {
       let pt = ptXY(p, g);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (j === 0) {
         const dx = pt.x - g.cx, dy = pt.y - g.cy, len = Math.hypot(dx, dy);
         pt = {x: pt.x + dx / len * sp * 0.55, y: pt.y + dy / len * sp * 0.55};
@@ -1224,9 +1625,12 @@ function draw() {
 
   // Lines
   ctx.beginPath();
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const p of holes) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const [dq, dr] of [[1,0],[0,1],[1,-1]]) {
       const n = {q: p.q + dq, r: p.r + dr};
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (holeSet.has(key(n))) {
         const a = ptXY(p, g), b = ptXY(n, g);
         ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
@@ -1238,6 +1642,7 @@ function draw() {
   ctx.stroke();
 
   // Holes
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const p of holes) {
     const pt = ptXY(p, g);
     ctx.beginPath();
@@ -1249,7 +1654,9 @@ function draw() {
   }
 
   // Last move
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const [p, rad] of [[G.lastFrom, sp * 0.30], [G.lastTo, sp * 0.46]]) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!p) continue;
     const pt = ptXY(p, g);
     ctx.beginPath();
@@ -1259,7 +1666,9 @@ function draw() {
   }
 
   // Hints
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.showHints) {
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const k of G.legal) {
       const [q, r] = k.split(",").map(Number);
       const pt = ptXY({q, r}, g);
@@ -1273,6 +1682,7 @@ function draw() {
   }
 
   // Invalid mark
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.invalidMark && Date.now() < G.invalidUntil) {
     const pt = ptXY(G.invalidMark, g);
     const rad = sp * 0.42;
@@ -1288,14 +1698,17 @@ function draw() {
   }
 
   // Animation path
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.anim) {
     ctx.beginPath();
     G.anim.path.forEach((p, i) => {
       const pt = ptXY(p, g);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
     });
     ctx.strokeStyle = "rgba(20,171,79,.75)";
     ctx.lineWidth = sp * 0.09; ctx.setLineDash([sp*0.18, sp*0.12]); ctx.stroke(); ctx.setLineDash([]);
+    // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
     for (const p of G.anim.path) {
       const pt = ptXY(p, g);
       ctx.beginPath(); ctx.arc(pt.x, pt.y, sp * 0.13, 0, Math.PI * 2);
@@ -1303,11 +1716,14 @@ function draw() {
     }
   }
   // Pieces
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const [k, color] of [...G.pieces].sort((a,b)=>a[0].split(",")[1]-b[0].split(",")[1])) {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.anim && k === key(G.anim.path[G.anim.path.length - 1])) continue;
     const [q, r] = k.split(",").map(Number);
     const pt = ptXY({q, r}, g);
     const rad = sp * 0.40;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.view3d) {
       drawPawn(pt.x, pt.y, rad, color);
     } else {
@@ -1317,6 +1733,7 @@ function draw() {
       ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (G.gfxHigh) {
         const dark = color === RED ? "#8f2418" : color === YELLOW ? "#9c6f00" : "#173a82";
         const grad = ctx.createRadialGradient(pt.x - rad * 0.35, pt.y - rad * 0.4, rad * 0.1, pt.x, pt.y, rad);
@@ -1334,6 +1751,7 @@ function draw() {
     }
   }
 
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.selected && G.pieces.has(key(G.selected))) {
     const pt = ptXY(G.selected, g);
     const rad = sp * 0.40;
@@ -1346,6 +1764,7 @@ function draw() {
     ctx.strokeStyle = "#14ab4f"; ctx.lineWidth = sp * 0.12; ctx.stroke();
     ctx.restore();
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.anim) {
     const segF = Math.min(G.anim.frame / G.anim.segFrames, G.anim.path.length - 1);
     const seg = Math.min(Math.floor(segF), G.anim.path.length - 2);
@@ -1355,7 +1774,9 @@ function draw() {
     const x = a.x + (b.x - a.x) * fr;
     const y = a.y + (b.y - a.y) * fr - Math.sin(fr * Math.PI) * sp * 0.35;
     const rad = sp * 0.44;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.view3d) drawPawn(x, y, rad, G.anim.color);
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else {
       ctx.beginPath(); ctx.arc(x, y + sp * 0.10, rad, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(60,45,30,.30)"; ctx.fill();
@@ -1369,6 +1790,7 @@ function draw() {
   drawBadges(g);
 }
 
+// [상세주석] 진영 꼭지점 배지(차례/목표 표시)를 그린다
 function drawBadges(g) {
   const sp = g.spacing;
   campNames.forEach((name, i) => {
@@ -1379,6 +1801,7 @@ function drawBadges(g) {
     const isTurnStart = !G.gameOver && name === startCamp(G.turn);
     const isTurnGoal = !G.gameOver && name === goalCamp(G.turn);
     const rad = sp * (isTurnStart ? 0.62 : 0.46);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
       ctx.beginPath();
       ctx.arc(bx, by, rad + sp * 0.24, 0, Math.PI * 2);
@@ -1391,15 +1814,22 @@ function drawBadges(g) {
     ctx.lineWidth = sp * (isTurnStart ? 0.11 : 0.07); ctx.stroke();
 
     let icon;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (G.vsAi && G.turn === BLUE) icon = "🤖";
+      // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
       else if (G.online && G.turn !== G.myColor) icon = "⏳";
+      // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
       else icon = "👤";
     } else if (G.swapHomes && (name === "Ytop" || name === "Ybot")) icon = "🏠";
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else if (G.vsAi && name === startCamp(BLUE)) icon = "🤖";
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else icon = "◆";
 
     ctx.save();
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (boardRotated()) {
       ctx.translate(bx, by); ctx.rotate(-boardRotationDeg() * Math.PI / 180); ctx.translate(-bx, -by);
     }
@@ -1407,10 +1837,12 @@ function drawBadges(g) {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = icon === "◆" ? campColors[i] : "#000000";
     ctx.fillText(icon, bx, by + 1);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnGoal) {
       ctx.font = (rad * 0.95) + "px sans-serif";
       ctx.fillText("⚑", bx + rad * 0.78, by - rad * 0.72);
     }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
       ctx.font = (rad * 0.8) + "px sans-serif";
       ctx.fillStyle = "#ff8c00";
@@ -1421,8 +1853,10 @@ function drawBadges(g) {
 }
 
 // ---------- Touch ----------
+// [상세주석] 터치 시작 정보(탭/드래그 구분용)
 let touchStart = null, pinchDist = 0, pinchZoom = 1, lastTapAt = 0;
 canvas.addEventListener("touchstart", e => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (e.touches.length === 2) {
     pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
                            e.touches[0].clientY - e.touches[1].clientY);
@@ -1434,10 +1868,12 @@ canvas.addEventListener("touchstart", e => {
   e.preventDefault();
 }, {passive: false});
 canvas.addEventListener("touchmove", e => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (e.touches.length === 2 && pinchDist > 0) {
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
                          e.touches[0].clientY - e.touches[1].clientY);
     zoom = Math.min(3.5, Math.max(1, pinchZoom * d / pinchDist));
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (zoom <= 1.01) { panX = 0; panY = 0; }
     draw();
   } else if (e.touches.length === 1 && touchStart && zoom > 1.01) {
@@ -1448,12 +1884,17 @@ canvas.addEventListener("touchmove", e => {
   e.preventDefault();
 }, {passive: false});
 canvas.addEventListener("touchend", e => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (touchStart && e.changedTouches.length === 1) {
     const t = e.changedTouches[0];
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (Math.hypot(t.clientX - touchStart.x, t.clientY - touchStart.y) < 12) {
       const now = Date.now();
+      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (now - lastTapAt < 320) {
+        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (zoom > 1.01) { zoom = 1; panX = 0; panY = 0; }
+        // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
         else zoom = 2.2;
         draw();
         lastTapAt = 0;
@@ -1471,11 +1912,13 @@ canvas.addEventListener("click", e => {
   const rect = canvas.getBoundingClientRect();
   tapAt(e.clientX - rect.left, e.clientY - rect.top);
 });
+// [상세주석] 화면 터치 좌표를 보드 칸으로 바꿔 처리한다
 function tapAt(x, y) {
   const g = boardGeom();
   let bx = g.cx + (x - g.cx - panX) / zoom;
   let by = g.cy + (y - g.cy - panY) / (zoom * (G.view3d ? 0.82 : 1));
   const rotDeg = boardRotationDeg();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (rotDeg !== 0) {
     const a = -rotDeg * Math.PI / 180;
     const dx = bx - g.cx, dy = by - g.cy;
@@ -1483,28 +1926,36 @@ function tapAt(x, y) {
     by = g.cy + dx * Math.sin(a) + dy * Math.cos(a);
   }
   const badgeAngles = [-90, -30, 30, 90, 150, -150];
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (let bi = 0; bi < badgeAngles.length; bi++) {
     const tip = ptXY(campTriangles[bi][0], g);
     const dx2 = tip.x - g.cx, dy2 = tip.y - g.cy, len2 = Math.hypot(dx2, dy2);
     const bbx = tip.x + dx2 / len2 * g.spacing * 1.02;
     const bby = tip.y + dy2 / len2 * g.spacing * 1.02;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (Math.hypot(bx - bbx, by - bby) < g.spacing * 0.78) {
       animateRotationTo(90 - badgeAngles[bi] - autoRotationDeg(), false);
+      // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
       return;
     }
   }
   let best = null, bestDist = g.spacing * 0.62;
+  // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const p of holes) {
     const pt = ptXY(p, g);
     const d = Math.hypot(bx - pt.x, by - pt.y);
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (d < bestDist) { bestDist = d; best = p; }
   }
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (best) onTap(best);
 }
 
 // ---------- UI ----------
 const $ = id => document.getElementById(id);
+// [상세주석] 안내 문구 자동 숨김 타이머
 let toastTimer = null;
+// [상세주석] 짧은 안내 문구를 잠깐 보여준다
 function toast(msg) {
   const el = $("toast");
   el.textContent = msg;
@@ -1512,17 +1963,21 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 2200);
 }
+// [상세주석] 설명 칸에 쓸 대전 방식 문구를 만든다
 function modeLong() {
   const base = G.online ? (G.onlineThree ? tr("온라인 3인", "Online 3") : tr("온라인", "Online"))
     : (G.threePlayer ? tr("3인 대전", "3 Players")
        : G.vsAi ? tr("AI 대전", "AI") : tr("2인 대전", "2 Players"));
   const kind = G.swapHomes ? tr(" · 노란색 집 바꾸기", " · Yellow Swap")
                            : tr(" · 같은 색 반대편", " · Same Colour");
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return base + kind + tr(" · 말 ", " · ") + G.pieceCount + tr("개", " pieces");
 }
+// [상세주석] 위쪽 배너만 현재 상태로 갱신한다
 function updateBanner() {
   const banner = $("banner");
   let title, colors;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gameOver) {
     title = "🏆  " + G.winnerMessage;
     colors = ["#d4a121", "#a1700f"];
@@ -1547,20 +2002,25 @@ function updateBanner() {
       : "🔴  " + tr("빨간 말 차례예요", "Red's turn");
   } else {
     colors = ["#4275e8", "#1f47b3"];
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.vsAi) title = "🤖  " + tr("파란 말(AI)이 생각 중이에요", "Blue (AI) is thinking…");
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else if (G.online) title = G.turn === G.myColor
       ? "🔵  " + tr("내 차례예요!", "Your turn!")
       : "⚪  " + tr("상대 차례예요", "Opponent's turn");
+    // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else title = "🔵  " + tr("파란 말 차례예요", "Blue's turn");
   }
   banner.style.background = "linear-gradient(" + colors[0] + "," + colors[1] + ")";
   $("bannerTitle").textContent = title;
   let sub;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gameOver) {
     sub = modeLong() + "  ·  " + tr("총 ", "") + (G.moveCount + 1) + tr("번 이동", " moves")
         + "  ·  ⏱ " + tr("경과 ", "") + elapsedText();
   } else {
     sub = modeLong() + "  ·  " + tr("", "Move ") + (G.moveCount + 1) + tr("번째 이동", "");
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.online && G.onlineThree) {
       const roster = "🔴" + (G.rosterJoined.includes("R") ? "✓" : "…")
         + " 🔵" + (G.rosterJoined.includes("B") ? "✓" : tr("대기", "wait"))
@@ -1571,6 +2031,7 @@ function updateBanner() {
                                        : tr("상대 입장 ✓", "joined ✓"))
           + "  ·  " + sub;
     }
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.timeLimitSec > 0 && G.turnDeadlineAt && !G.paused) {
       const remain = Math.max(0, Math.ceil((G.turnDeadlineAt - Date.now()) / 1000));
       sub += "  ·  ⏱ " + remain + tr("초", "s");
@@ -1578,6 +2039,7 @@ function updateBanner() {
   }
   $("bannerSub").textContent = sub + "  ·  " + undoText();
 }
+// [상세주석] 화면 전체(버튼 글자/배너/보드)를 현재 상태로 갱신한다
 function updateUI() {
   $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
   $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
@@ -1596,9 +2058,13 @@ function updateUI() {
 }
 
 // Wake lock
+// [상세주석] 화면유지(Wake Lock) 객체
 let wakeLock = null;
+// [상세주석] `applyWakeLock` 관련 값/처리(apply Wake Lock)
 async function applyWakeLock() {
+  // [상세주석] 오류가 날 수 있는 코드를 감싸 보호한다.
   try {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.keepScreenOn && "wakeLock" in navigator) {
       wakeLock = await navigator.wakeLock.request("screen");
     } else if (wakeLock) {
@@ -1608,36 +2074,53 @@ async function applyWakeLock() {
   } catch (e) { /* not supported */ }
 }
 document.addEventListener("visibilitychange", () => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (document.visibilityState === "visible") applyWakeLock();
 });
 
 // ---------- Sheets ----------
+// [상세주석] 아래에서 올라오는 선택 창(시트)을 연다
 function openSheet(html) {
   $("sheet").innerHTML = html;
   $("overlay").classList.add("open");
 }
+// [상세주석] 선택 창을 닫는다
 function closeSheet() { $("overlay").classList.remove("open"); }
 $("overlay").addEventListener("click", e => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (e.target === $("overlay")) closeSheet();
 });
+// [상세주석] `cardHtml` 관련 값/처리(card Html)
 function cardHtml(icon, title, sub, sel, onclick) {
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return '<button class="card' + (sel ? " sel" : "") + '" onclick="' + onclick + '">'
     + '<span class="icon">' + icon + '</span>'
     + '<span><span class="t">' + title + '</span><div class="s">' + sub + '</div></span>'
     + (sel ? '<span class="check">✓</span>' : "")
     + '</button>';
 }
+// [상세주석] `currentModeIndex` 관련 값/처리(current Mode Index)
 function currentModeIndex() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.onlineThree) return 1;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online) return 0;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.threePlayer) return 8;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && !G.swapHomes) return 2;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi && G.pieceCount === 15) return 3;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.vsAi) return 4;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.swapHomes) return 5;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.pieceCount === 15) return 6;
+  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return 7;
 }
+// [상세주석] `showMode` 관련 값/처리(show Mode)
 function showMode() {
   const cur = currentModeIndex();
   openSheet("<h2>" + tr("대전 방식 선택", "Choose Match Type") + "</h2>"
@@ -1670,18 +2153,23 @@ function showMode() {
            "🔴 Red · 🔵 Blue · 🟡 Yellow · 15 pieces · one phone"),
         cur === 8, "pickMode(false,false,15,true)"));
 }
+// [상세주석] `pickOnlineThree` 관련 값/처리(pick Online Three)
 function pickOnlineThree() {
   closeSheet();
   showOnline(true);
 }
+// [상세주석] `pickMode` 관련 값/처리(pick Mode)
 function pickMode(vsAi, swap, count, three) {
   closeSheet();
   setMode(vsAi, swap, count, three);
 }
+// [상세주석] `showOnline` 관련 값/처리(show Online)
 function showOnline(three) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (three !== undefined) {
     G.onlineThree = three;
     G.threePlayer = three;
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (three) { G.swapHomes = false; G.pieceCount = 15; }
     G.vsAi = false;
   }
@@ -1704,7 +2192,9 @@ function showOnline(three) {
              "Tap Create Room to choose the game type."))
       + "</div>");
 }
+// [상세주석] `createRoom` 관련 값/처리(create Room)
 function createRoom() {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.onlineThree) {
     openSheet("<h2>" + tr("대전 방식 선택", "Choose Match Type") + "</h2>"
       + cardHtml("🔴", tr("2인 · 같은 색 반대편으로 이동", "2 Players · Same Colour Across"),
@@ -1716,10 +2206,12 @@ function createRoom() {
       + cardHtml("🟡", tr("2인 · 노란색 위아래 집 바꾸기", "2 Players · Yellow Home Swap"),
           tr("말 17개", "17 pieces"), G.swapHomes && G.pieceCount === 17,
           "createRoomType(true,17)"));
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   createRoomType(false, 15);
 }
+// [상세주석] `createRoomType` 관련 값/처리(create Room Type)
 function createRoomType(swap, count) {
   G.threePlayer = G.onlineThree;
   G.swapHomes = swap; G.pieceCount = count;
@@ -1734,16 +2226,20 @@ function createRoomType(swap, count) {
     + '</div><div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
+// [상세주석] `joinRoom` 관련 값/처리(join Room)
 function joinRoom() {
   const code = ($("roomInput").value || "").trim();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (code.length < 4) {
     toast(tr("방 번호를 입력해 주세요", "Enter the room code"));
+    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   G.roomCode = code;
   closeSheet();
   startOnline(false);
 }
+// [상세주석] `showSettings` 관련 값/처리(show Settings)
 function showSettings() {
   const limits = [0, 10, 15, 20, 25, 30];
   openSheet("<h2>" + tr("설정", "Settings") + "</h2>"
@@ -1818,60 +2314,76 @@ function showSettings() {
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
+// [상세주석] `setLanguage` 관련 값/처리(set Language)
 function setLanguage(v) {
   G.english = v;
   localStorage.setItem("english", v ? "1" : "0");
   showSettings();
   updateUI();
 }
+// [상세주석] `setTimeLimit` 관련 값/처리(set Time Limit)
 function setTimeLimit(l) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.isHost) return;
   G.timeLimitSec = l;
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (l <= 0) { G.turnDeadlineAt = 0; G.timerTurnKey = ""; }
   localStorage.setItem("timeLimitSec", String(l));
   G.timerTurnKey = "";
   refreshTurnTimer();
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.isHost) sendSync("STATE");
   showSettings();
   updateUI();
 }
+// [상세주석] `setMoveSound` 관련 값/처리(set Move Sound)
 function setMoveSound(v) {
   G.moveSound = v;
   localStorage.setItem("moveSound", v ? "1" : "0");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (v) playMoveSound(false);
   showSettings();
 }
+// [상세주석] `setMoveAnim` 관련 값/처리(set Move Anim)
 function setMoveAnim(v) {
   G.moveAnim = v;
   localStorage.setItem("moveAnim", v ? "1" : "0");
   showSettings();
 }
+// [상세주석] `setAnimSegMs` 관련 값/처리(set Anim Seg Ms)
 function setAnimSegMs(v) {
   G.animSegMs = parseInt(v, 10);
   localStorage.setItem("animSegMs", String(G.animSegMs));
   const el = document.getElementById("animSpeedVal");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (el) el.textContent = (G.animSegMs / 1000).toFixed(2) + tr("초/칸", "s/step");
 }
+// [상세주석] `setView3d` 관련 값/처리(set View3d)
 function setView3d(v) {
   G.view3d = v;
   localStorage.setItem("view3d", v ? "1" : "0");
   showSettings();
   draw();
 }
+// [상세주석] `setGfxHigh` 관련 값/처리(set Gfx High)
 function setGfxHigh(v) {
   G.gfxHigh = v;
   localStorage.setItem("gfxHigh", v ? "1" : "0");
   showSettings();
   draw();
 }
+// [상세주석] `setOrientation` 관련 값/처리(set Orientation)
 function setOrientation(v) {
   G.orientationMode = v;
   localStorage.setItem("orientationMode", String(v));
   applyOrientation();
   showSettings();
 }
+// [상세주석] `applyOrientation` 관련 값/처리(apply Orientation)
 function applyOrientation() {
+  // [상세주석] 오류가 날 수 있는 코드를 감싸 보호한다.
   try {
+    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.orientationMode === 1 && screen.orientation && screen.orientation.lock) {
       screen.orientation.lock("portrait").catch(() => {});
     } else if (G.orientationMode === 2 && screen.orientation && screen.orientation.lock) {
@@ -1881,19 +2393,24 @@ function applyOrientation() {
     }
   } catch (e) {}
 }
+// [상세주석] `setAiLevel` 관련 값/처리(set Ai Level)
 function setAiLevel(v) {
   G.aiLevel = v;
   localStorage.setItem("aiLevel", String(v));
   showSettings();
 }
+// [상세주석] `setHints` 관련 값/처리(set Hints)
 function setHints(v) {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.isHost) return;
   G.showHints = v;
   localStorage.setItem("showHints", v ? "1" : "0");
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.isHost) sendSync("STATE");
   showSettings();
   draw();
 }
+// [상세주석] `confirmNewGame` 관련 값/처리(confirm New Game)
 function confirmNewGame() {
   openSheet("<h2>" + tr("새 게임", "New Game") + "</h2>"
     + '<div style="text-align:center;font-size:16px">'
@@ -1903,6 +2420,7 @@ function confirmNewGame() {
     + '<button class="primary" onclick="closeSheet();newGame()">'
     + tr("새로 시작", "Start New") + "</button></div>");
 }
+// [상세주석] 게임 종료 창과 배너를 보여준다
 function showGameOver() {
   openSheet("<h2>" + tr("게임 종료", "Game Over") + "</h2>"
     + '<div style="text-align:center;font-size:17px;line-height:1.6">🏆 '
@@ -1923,21 +2441,25 @@ window.addEventListener("popstate", () => {
     + tr("취소", "Cancel") + '</button><button class="primary" onclick="confirmExit()">'
     + tr("종료", "Exit") + "</button></div>");
 });
+// [상세주석] `cancelExit` 관련 값/처리(cancel Exit)
 function cancelExit() {
   closeSheet();
   history.pushState({ diamond: true }, "");
 }
+// [상세주석] `confirmExit` 관련 값/처리(confirm Exit)
 function confirmExit() {
   closeSheet();
   history.back();
 }
 window.addEventListener("beforeunload", e => {
+  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.started && !G.gameOver) {
     e.preventDefault();
     e.returnValue = "";
   }
 });
 
+// [상세주석] `showHelp` 관련 값/처리(show Help)
 function showHelp() {
   const text = G.english ? "[Board and pieces]\n121 holes, 37 in the white centre, 15 in each of the six camps. Neighbouring camps share one corner hole. Camp colours: yellow (top/bottom), red (upper-left/lower-right), blue (upper-right/lower-left).\n\n[Match types]\nChoose with the 🎮 Match Type button below.\n• Online 2 Players / Online 3 Players\n• vs AI: same colour across (15), yellow home swap (15/17)\n• 2 Players (one phone): same colour across (15), yellow home swap (15/17)\n• 3 Players (one phone): red, blue and yellow, 15 each, starting in non-adjacent camps.\nIn vs-AI same colour, the board is rotated so your red camp is at the bottom centre.\n\n[17-piece rule]\nOne extra piece sits at each end of the front row of five, one row inside the neighbouring camp. You may leave only to the front row and enter only into that hole, but chained jumps may pass through. You cannot stay inside another colour's camp beyond its first row.\n\n[Moving]\n• Tap your piece to see legal destinations in green, including chained jumps.\n• With hints hidden, tapping an unreachable hole shows a red mark.\n• Jumped pieces are not captured.\n• Fill your goal camp to win; an opponent piece on a shared corner does not block the win.\n\n[Online play]\nHost is 🔴 Red, first guest 🔵 Blue, second guest in 3-player 🟡 Yellow. The banner shows who has joined, e.g. 🔴✓ 🔵✓ 🟡wait. Turn order: red → blue → yellow. You hear a sound when your opponent moves too. The move time limit and hint setting follow the host; guests cannot change them. When the game ends, both sides see which colour won. Long status text wraps to two lines.\n\n[AI]\nDifficulty: Easy / Normal / Hard (default Hard). Hard looks ahead but thinks for at most 2.5 seconds.\n\n[Settings and extras]\n• Move time limit: Off/10/15/20/25/30s. With Off, a turn never passes on timeout.\n• Hints, sound effects, move animation, screen orientation, keep-screen-on. Settings persist.\n• Press ▶ Start to begin; it becomes ⏸ Pause. Paused time is excluded.\n• New game asks for confirmation; the end shows moves and elapsed time.\n• Undo is limited to 5 times per game; the button shows how many you have used. Online, you can request an undo only after your move and before your opponent moves, and it happens only if your opponent approves.\n• Pinch to zoom, drag to pan, double-tap to zoom/reset.\n• ⟳ Rotate turns the board by 1/6; tapping a camp badge brings that camp to the bottom.\n• Korean/English toggle; version shown in Settings." : "【게임판과 말】\n구멍 121개, 가운데 흰 부분 37개, 여섯 진영은 각각 15개입니다. 이웃 진영끼리는 모서리 구멍 하나를 나눠 씁니다. 진영 색은 노랑(위·아래), 빨강(왼쪽 위·오른쪽 아래), 파랑(오른쪽 위·왼쪽 아래)입니다.\n\n【대전 방식】\n아래 🎮 대전 방식 버튼에서 고릅니다.\n• 온라인 2인 대전 / 온라인 3인 대전\n• AI 대전: 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 2인 대전(한 휴대폰): 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 3인 대전(한 휴대폰): 빨강·파랑·노랑 15개씩, 서로 붙지 않은 진영에서 시작해 반대편 같은 색으로 갑니다.\nAI 같은 색 반대편에서는 내 빨간 진영이 아래쪽 중앙에 오게 판을 돌려 보여줍니다.\n\n【17개 규칙】\n앞줄 5개 양옆에 말 1개씩 더 놓습니다. 그 자리는 이웃 진영 안쪽 한 줄입니다. 나갈 때는 앞줄이 도착지여야 하고, 들어갈 때도 그 자리로 들어가야 합니다. 다만 다른 말을 여러 번 뛰어넘어 지나가는 것은 됩니다. 다른 색 진영 안쪽에 머무는 것은 안 되고, 첫 줄까지만 들어갈 수 있습니다.\n\n【말 움직이기】\n• 내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 여러 번 점프가 모두 표시됩니다.\n• 힌트를 숨긴 상태에서 갈 수 없는 곳을 누르면 빨간 표시와 안내가 나옵니다.\n• 점프해도 상대 말은 잡히지 않습니다.\n• 목표 진영을 다 채우면 이깁니다. 공유 모서리에 상대 말이 남아 있어도 승리가 막히지 않습니다.\n\n【온라인 대전】\n방 만든 사람은 🔴 빨강, 먼저 참가한 사람은 🔵 파랑, 3인에서는 다음 참가자가 🟡 노랑입니다. 3인은 두 명이 다 들어올 때까지 기다리고, 위쪽 배너에 🔴✓ 🔵✓ 🟡대기처럼 참가 현황이 표시됩니다. 차례는 빨강 → 파랑 → 노랑 순서입니다. 상대가 말을 놓을 때도 소리가 납니다. 공격 제한시간과 힌트 보이기/숨기기는 방을 만든 사람의 설정으로 맞춰지며, 참가자는 바꿀 수 없습니다. 게임이 끝나면 양쪽 모두 어떤 말이 이겼는지 표시됩니다. 위쪽 상태 표시는 길면 두 줄로 나옵니다. 집 바꾸기에서 참가한 사람도 자기 진영이 아래쪽에 오게 판이 돌아갑니다. 다른 장소에서도 인터넷만 되면 됩니다. 모두 같은 버전을 써야 합니다.\n\n【AI】\n난이도는 쉬움·보통·어려움, 기본은 어려움입니다. 어려움은 상대 응수까지 내다보되 생각 시간은 2.5초로 제한했습니다.\n\n【설정과 편의 기능】\n• 공격 제한시간: 없음·10·15·20·25·30초. 없음이면 어떤 경우에도 시간 초과로 차례가 넘어가지 않습니다.\n• 힌트 보이기/숨기기, 효과음·이동 애니메이션 켜기/끄기, 화면 방향 자동/세로 고정/가로 고정, 화면유지 켬/끔. 설정은 껐다 켜도 유지됩니다.\n• 시작은 ▶ 시작 버튼으로, 누르면 ⏸ 멈춤으로 바뀝니다. 멈춘 시간은 경과 시간에서 빠집니다.\n• 새 게임은 확인 창을 거치고, 끝나면 이동 횟수와 경과 시간이 나옵니다.\n• 무르기는 한 판에 5번까지만 할 수 있고, 무르기 버튼에 지금까지 쓴 횟수가 표시됩니다. 온라인에서는 내가 둔 뒤 상대가 두기 전까지만 무르기를 요청할 수 있고, 상대가 승인해야 무를 수 있습니다.\n• 판 확대·이동, 두 번 눌러 확대/복귀, 확대 초기화 버튼이 있습니다.\n• ⟳ 판 돌리기 버튼으로 판을 1/6씩 돌리고, 진영 꼭지점 배지를 누르면 그 진영이 아래로 옵니다.\n• 한국어/English 전환, 설정 아래 버전 표시.";
   openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>"

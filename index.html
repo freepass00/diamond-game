@@ -260,7 +260,7 @@ function newGame() {
   if (G.threePlayer) {
     for (const p of campHoles(startCamp(YELLOW), false)) G.pieces.set(key(p), YELLOW);
   }
-  G.turn = RED; G.moveCount = 0; G.gameOver = false; G.aiThinking = false; G.undoCount = 0; G.winnerColor = 0; G.lastMover = 0;
+  G.turn = RED; G.moveCount = 0; G.gameOver = false; G.aiThinking = false; G.undoCounts = [0,0,0,0]; G.winnerColor = 0; G.lastMover = 0;
   G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
   G.invalidMark = null; G.history = [];
   G.gameStartedAt = Date.now(); G.timerTurnKey = "";
@@ -292,10 +292,17 @@ function decode(code) {
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer();
 }
+function undoText() {
+  const c = G.undoCounts || [0,0,0,0];
+  if (G.online) return tr("↩ 내 무르기 ", "↩ My undo ") + c[G.myColor] + "/5";
+  let s = "↩ 🔴" + c[RED] + "/5 🔵" + c[BLUE] + "/5";
+  if (G.threePlayer) s += " 🟡" + c[YELLOW] + "/5";
+  return s;
+}
 function undo() {
   if (G.aiThinking || G.history.length === 0) return;
   if (G.online) {
-    if ((G.undoCount || 0) >= 5) { toast(tr("무르기는 한 판에 5번까지만 할 수 있어요", "Undo is limited to 5 times per game")); return; }
+    if ((G.undoCounts || [0,0,0,0])[G.myColor] >= 5) { toast(tr("무르기는 한 판에 5번까지만 할 수 있어요", "Undo is limited to 5 times per game")); return; }
     if (G.lastMover !== G.myColor || G.turn === G.myColor) {
       toast(tr("내가 둔 뒤 상대가 두기 전에만 무를 수 있어요",
                "You can undo only after your move, before your opponent moves"));
@@ -305,8 +312,9 @@ function undo() {
     toast(tr("상대에게 무르기 승인을 요청했어요", "Undo approval requested"));
     return;
   }
-  if ((G.undoCount || 0) >= 5) { toast(tr("무르기는 한 판에 5번까지만 할 수 있어요", "Undo is limited to 5 times per game")); return; }
-  G.undoCount = (G.undoCount || 0) + 1;
+  const undoColor = G.lastMover || G.turn;
+  if ((G.undoCounts || [0,0,0,0])[undoColor] >= 5) { toast(tr("무르기는 한 판에 5번까지만 할 수 있어요", "Undo is limited to 5 times per game")); return; }
+  G.undoCounts[undoColor]++;
   decode(G.history.pop());
   if (G.vsAi && G.turn === BLUE && G.history.length) decode(G.history.pop());
   updateUI();
@@ -759,7 +767,7 @@ function sendSync(type) {
                   encode(), lf, lt, G.gameOver ? 1 : 0,
                   G.onlineThree ? 1 : 0, G.pendingAssign,
                   G.waitingOpponent ? 1 : 0, G.rosterJoined,
-                  G.timeLimitSec, G.winnerColor || 0, G.undoCount || 0,
+                  G.timeLimitSec, G.winnerColor || 0, (G.undoCounts||[0,0,0,0])[RED] + "," + (G.undoCounts||[0,0,0,0])[BLUE] + "," + (G.undoCounts||[0,0,0,0])[YELLOW],
                   G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs), G.lastMover || 0, G.showHints ? 1 : 0, Math.max(0, Date.now() - G.gameStartedAt)].join("~"));
 }
 setInterval(() => {
@@ -803,8 +811,8 @@ function onOnlineMessage(msg) {
     return;
   }
   if (f[1] === "UNDO_OK") {
-    if (G.history.length && (G.undoCount || 0) < 5) {
-      G.undoCount = (G.undoCount || 0) + 1;
+    if (G.history.length && (G.undoCounts || [0,0,0,0])[G.myColor] < 5) {
+      G.undoCounts[G.myColor]++;
       decode(G.history.pop());
       G.lastMover = 0; G.lastFrom = null; G.lastTo = null;
       updateUI(); sendSync("STATE");
@@ -850,7 +858,15 @@ function onOnlineMessage(msg) {
         : tr("파란 말이 이겼어요!", "Blue wins!");
     }
   }
-  if (f.length > 14) G.undoCount = parseInt(f[14], 10) || 0;
+  if (f.length > 14 && (f[14] || "").includes(",")) {
+    const uc = f[14].split(",").map(x => parseInt(x, 10) || 0);
+    if (uc.length >= 3) {
+      G.undoCounts = G.undoCounts || [0,0,0,0];
+      G.undoCounts[RED] = Math.max(G.undoCounts[RED], uc[0]);
+      G.undoCounts[BLUE] = Math.max(G.undoCounts[BLUE], uc[1]);
+      G.undoCounts[YELLOW] = Math.max(G.undoCounts[YELLOW], uc[2]);
+    }
+  }
   if (f.length > 18) G.lastMover = parseInt(f[18], 10) || 0;
   if (f.length > 19 && !G.isHost) G.showHints = f[19] === "1";
   if (f.length > 20) { const el = parseInt(f[20], 10) || 0; if (el > 0) G.gameStartedAt = Date.now() - el; }
@@ -1563,7 +1579,7 @@ function updateBanner() {
       sub += "  ·  ⏱ " + remain + tr("초", "s");
     }
   }
-  $("bannerSub").textContent = sub;
+  $("bannerSub").textContent = sub + "  ·  " + undoText();
 }
 function updateUI() {
   $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
@@ -1573,7 +1589,7 @@ function updateUI() {
   $("rotateBtn").textContent = tr("🔄  판 돌리기", "🔄  Rotate");
   $("modeBtn").textContent = tr("🎮  대전 방식", "🎮  Match Type");
   $("newBtn").textContent = tr("✨  새 게임", "✨  New Game");
-  $("undoBtn").textContent = tr("↩️  무르기 ", "↩️  Undo ") + (G.undoCount || 0) + "/5";
+  $("undoBtn").textContent = tr("↩️  무르기", "↩️  Undo");
   $("zoomBtn").textContent = tr("🔍  확대 초기화", "🔍  Zoom Reset");
   $("screenBtn").textContent = G.keepScreenOn
     ? tr("☀  화면유지 켬", "☀  Screen On") : tr("☾  화면유지 끔", "☾  Screen Off");
@@ -1801,7 +1817,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.28", "Version 2.6.28") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.30", "Version 2.6.30") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

@@ -1168,20 +1168,7 @@ function draw() {
   }
   ctx.closePath();
   if (G.gfxHigh) {
-    const plastic = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
-    plastic.addColorStop(0, "#f7e8cf");
-    plastic.addColorStop(0.55, "#f3debe");
-    plastic.addColorStop(1, "#e8cca2");
-    ctx.fillStyle = plastic; ctx.fill();
-    ctx.strokeStyle = "#c8a878"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (60 * i - 90) * Math.PI / 180;
-      const x = g.cx + R * 0.94 * Math.cos(a), y = g.cy + R * 0.94 * Math.sin(a);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = "rgba(180,145,100,.65)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#f3debe"; ctx.fill();
   } else {
     ctx.fillStyle = "#ffffff"; ctx.fill();
     ctx.strokeStyle = "#cdcdc8"; ctx.lineWidth = 1; ctx.stroke();
@@ -1809,7 +1796,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.17", "Version 2.6.17") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.18", "Version 2.6.18") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

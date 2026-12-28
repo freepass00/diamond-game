@@ -1142,15 +1142,21 @@ function draw() {
   // Hexagon backing
   const R = sp * 7.62;
   if (G.view3d) {
-    for (let off = sp * 0.42; off > 0; off -= sp * 0.07) {
+    const rot = boardRotationDeg() * Math.PI / 180;
+    for (let step = 10; step > 0; step--) {
+      const off = sp * 0.055 * step;
+      const dx = Math.sin(rot) * off / 0.82, dy = Math.cos(rot) * off / 0.82;
+      const f = 0.58 + 0.42 * (10 - step) / 10;
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (60 * i - 90) * Math.PI / 180;
-        const x = g.cx + R * Math.cos(a), y = g.cy + R * Math.sin(a) + off;
+        const x = g.cx + R * Math.cos(a) + dx, y = g.cy + R * Math.sin(a) + dy;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.fillStyle = G.gfxHigh ? "#b99268" : "#b8a88f";
+      ctx.fillStyle = (G.gfxHigh)
+        ? `rgb(${Math.round(222*f)},${Math.round(186*f)},${Math.round(140*f)})`
+        : `rgb(${Math.round(210*f)},${Math.round(198*f)},${Math.round(178*f)})`;
       ctx.fill();
     }
   }
@@ -1161,7 +1167,7 @@ function draw() {
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.closePath();
-  if (G.gfxHigh) {
+  if (G.gfxHigh && G.view3d) {
     const plastic = ctx.createLinearGradient(g.cx - R, g.cy - R, g.cx + R, g.cy + R);
     plastic.addColorStop(0, "#f0d9b8");
     plastic.addColorStop(0.55, "#e8c99e");
@@ -1189,7 +1195,7 @@ function draw() {
     if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
   });
   ctx.closePath();
-  ctx.fillStyle = G.gfxHigh ? "#fcf4e6" : "#fffdf7"; ctx.fill();
+  ctx.fillStyle = (G.gfxHigh && G.view3d) ? "#fcf4e6" : "#fffdf7"; ctx.fill();
 
   // Camps
   campTriangles.forEach((tri, i) => {
@@ -1803,7 +1809,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.12", "Version 2.6.12") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.13", "Version 2.6.13") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

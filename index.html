@@ -572,6 +572,7 @@ function searchValue() {
   return best;
 }
 function aiMove() {
+  if (G.anim && G.anim.frame < (G.anim.path.length - 1) * G.anim.segFrames) { setTimeout(aiMove, 200); return; }
   if (G.paused) { setTimeout(aiMove, 400); return; }
   if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
   G.history.push(encode());
@@ -1796,7 +1797,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 2.6.18", "Version 2.6.18") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 2.6.19", "Version 2.6.19") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

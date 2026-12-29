@@ -975,10 +975,10 @@ function aiDelayMs() {
   if (G.anim) {
     const remain = (G.anim.path.length - 1) * G.anim.segFrames - G.anim.frame;
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (remain > 0) return Math.max(650, remain * 16.7 + 250);
+    if (remain > 0) return Math.max(1200, remain * 16.7 + 250);
   }
   // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
-  return 650;
+  return 1200;
 }
 // [상세주석] 말 이동 애니메이션을 시작한다(경로 따라 한 칸씩)
 function startAnim(color, path) {
@@ -3156,7 +3156,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.34", "Version 3.1.34") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.35", "Version 3.1.35") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

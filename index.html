@@ -2526,6 +2526,55 @@ function draw() {
     }
   }
   drawBadges(g);
+  drawGoalEdgeIndicator(g);
+}
+
+// 지금 차례 색(CSS)
+function turnColorCss() {
+  return G.turn === RED ? "#d93b2b" : G.turn === YELLOW ? "#f5b000" : "#2457c7";
+}
+
+// 확대해서 도착 깃발이 화면 밖이면 가장자리에 깃발과 방향 화살표를 띄운다
+function drawGoalEdgeIndicator(g) {
+  if (G.gameOver) return;
+  const i = campNames.indexOf(goalCamp(G.turn));
+  if (i < 0) return;
+  const tip = ptXY(campTriangles[i][0], g);
+  const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy);
+  const bx = tip.x + dx / len * g.spacing * 1.02;
+  const by = tip.y + dy / len * g.spacing * 1.02;
+  const rot = boardRotationDeg() * Math.PI / 180;
+  const rx = (bx - g.cx) * Math.cos(rot) - (by - g.cy) * Math.sin(rot);
+  const ry = (bx - g.cx) * Math.sin(rot) + (by - g.cy) * Math.cos(rot);
+  const sx = g.cx + panX + rx * zoom;
+  const sy = g.cy + panY + ry * zoom * (G.view3d ? 0.82 : 1);
+  const marginX = 52, marginY = 44;
+  if (sx >= marginX && sx <= g.w - marginX && sy >= marginY && sy <= g.h - marginY) return;
+  const ex = Math.max(marginX, Math.min(g.w - marginX, sx));
+  const ey = Math.max(marginY, Math.min(g.h - marginY, sy));
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.beginPath();
+  ctx.roundRect(ex - 46, ey - 26, 92, 52, 26);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.strokeStyle = turnColorCss(); ctx.lineWidth = 2.5; ctx.stroke();
+  const poleX = ex - 24;
+  ctx.beginPath(); ctx.moveTo(poleX, ey - 15); ctx.lineTo(poleX, ey + 15);
+  ctx.strokeStyle = "#5a4632"; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(poleX, ey - 15);
+  ctx.lineTo(poleX + 26, ey - 8);
+  ctx.lineTo(poleX + 20, ey - 1);
+  ctx.lineTo(poleX + 26, ey + 6);
+  ctx.lineTo(poleX, ey + 10);
+  ctx.closePath();
+  ctx.fillStyle = turnColorCss(); ctx.fill();
+  const arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+  let ai = Math.round(Math.atan2(sy - ey, sx - ex) / (Math.PI / 4));
+  if (ai < 0) ai += 8;
+  ctx.font = "bold 26px sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(arrows[ai % 8], ex + 24, ey + 1);
 }
 
 // [상세주석] 진영 꼭지점 배지(차례/목표 표시)를 그린다
@@ -2538,18 +2587,24 @@ function drawBadges(g) {
     const by = tip.y + dy / len * sp * 1.02;
     const isTurnStart = !G.gameOver && name === startCamp(G.turn);
     const isTurnGoal = !G.gameOver && name === goalCamp(G.turn);
-    const rad = sp * (isTurnStart ? 0.62 : 0.46);
+    const rad = sp * ((isTurnStart || isTurnGoal) ? 0.62 : 0.46);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
       ctx.beginPath();
       ctx.arc(bx, by, rad + sp * 0.24, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(255,140,0,.75)"; ctx.lineWidth = sp * 0.09; ctx.stroke();
     }
+    // 도착 진영은 차례 색 링을 둘러 한눈에 구분한다
+    if (isTurnGoal) {
+      ctx.beginPath();
+      ctx.arc(bx, by, rad + sp * 0.24, 0, Math.PI * 2);
+      ctx.strokeStyle = turnColorCss(); ctx.lineWidth = sp * 0.09; ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(bx, by, rad, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff"; ctx.fill();
     ctx.strokeStyle = campColors[i];
-    ctx.lineWidth = sp * (isTurnStart ? 0.11 : 0.07); ctx.stroke();
+    ctx.lineWidth = sp * ((isTurnStart || isTurnGoal) ? 0.11 : 0.07); ctx.stroke();
 
     let icon;
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -2577,8 +2632,19 @@ function drawBadges(g) {
     ctx.fillText(icon, bx, by + 1);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnGoal) {
-      ctx.font = (rad * 0.95) + "px sans-serif";
-      ctx.fillText("⚑", bx + rad * 0.78, by - rad * 0.72);
+      // 도착 깃발을 크게 세운다: 차례 색 깃발이라 집 바꾸기인지 같은 색인지 바로 안다
+      const poleX = bx + rad * 0.38, poleTop = by - rad * 1.65;
+      ctx.beginPath(); ctx.moveTo(poleX, poleTop); ctx.lineTo(poleX, by + rad * 0.55);
+      ctx.strokeStyle = "#5a4632"; ctx.lineWidth = Math.max(2, sp * 0.07); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(poleX, poleTop);
+      ctx.lineTo(poleX + rad * 1.30, poleTop + rad * 0.30);
+      ctx.lineTo(poleX + rad * 1.02, poleTop + rad * 0.58);
+      ctx.lineTo(poleX + rad * 1.30, poleTop + rad * 0.88);
+      ctx.lineTo(poleX, poleTop + rad * 1.05);
+      ctx.closePath();
+      ctx.fillStyle = turnColorCss(); ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(1.5, sp * 0.045); ctx.stroke();
     }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
@@ -3163,7 +3229,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.40", "Version 3.1.40") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.41", "Version 3.1.41") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3350,7 +3416,7 @@ window.addEventListener("beforeunload", e => {
 function showHelp() {
   // [상세주석] 항목별 제목·본문(한국어/영어)과 제목 색상·옅은 배경 색상
   const ko = [
-    ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다."],
+    ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n도착 진영에는 차례 색 큰 깃발이 서 있습니다. 확대해서 깃발이 화면 밖이면 가장자리에 깃발과 방향 화살표가 뜹니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다."],
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
     ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n양쪽 모두 같은 버전을 써야 합니다."],
@@ -3358,7 +3424,7 @@ function showHelp() {
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기 버튼을 누르면 판이 돌아갑니다.\n진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 깃발을 건드려도 판이 돌지 않습니다."]
   ];
   const en = [
-    ["Goal", "Move all your pieces into the goal home across the board to win.\nAn opponent piece on a shared corner does not block the win."],
+    ["Goal", "Move all your pieces into the goal home across the board to win.\nA large flag in the turn color marks the goal camp. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge.\nAn opponent piece on a shared corner does not block the win."],
     ["Moving", "Tap your piece to see legal destinations in green. Side steps and chained jumps are allowed.\nJumped pieces are not captured.\nYou cannot finish inside another colour's camp beyond its first row, but you may pass through.\nIn 17-piece games, the extra pieces finish only on the front row or the extra holes."],
     ["Start and time limit", "Press ▶ Start to begin the game.\nPaused time is excluded from the elapsed time.\nWith the time limit Off, a turn never passes on timeout."],
     ["Online play", "Share or enter a room code to join.\nThe time limit, hints and first player follow the host; guests cannot change them.\nBoth sides must use the same version."],

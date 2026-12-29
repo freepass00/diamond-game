@@ -1542,7 +1542,7 @@ function speakGameStartVoiceOnce() {
   // [상세주석] 음성알림이 꺼져 있을 때 시작했으면 나중에 켜도 뒤늦게 말하지 않게 먼저 낸 것으로 표시한다
   G.startVoiceSpoken = true;
   // [상세주석] 시작 응원 음성을 낸다(음성알림 켜졌을 때만)
-  speakVoiceAlert("게임 시작! 행운을 빌어요", "Game start! Good luck!");
+  speakVoiceAlert("게임 시작! 깡총깡총 뛰어볼까요?", "Game start! Let's hop hop!");
 }
 // [상세주석] 승리한 사람 이름을 불러 음성으로 축하한다(온라인은 그 색상 참가자 이름, 없으면 색 이름, 오프라인은 색 이름)
 function speakWinnerVoice(color) {
@@ -3287,7 +3287,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.50", "Version 3.1.50") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.51", "Version 3.1.51") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

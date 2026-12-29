@@ -126,6 +126,11 @@
   .joinrow { display:flex; gap:8px; }
   .joinrow button { width:84px; height:46px; font-size:15px; flex:none; }
   .helptext { font-size:15px; line-height:1.55; white-space:pre-line; }
+  /* 게임 방법 항목 칸: 옅은 배경에 왼쪽 색상 띠와 색상 제목 */
+  .helpsec { border-radius:12px; padding:10px 12px 11px 14px; margin-bottom:8px;
+             border-left:6px solid #999; }
+  .helpsec h3 { margin:0 0 4px; font-size:17px; font-weight:800; }
+  .helpsec p { margin:0; font-size:15px; line-height:1.55; color:#37322d; white-space:pre-line; }
   .note { font-size:12px; color:#78664f; margin-top:10px; }
 </style>
 </head>
@@ -232,6 +237,10 @@ const G = {
   preferredFirst: 0,
   // [상세주석] 온라인 참가자 색상→이름(상대 이름 표시와 대전 기록용)
   playerNames: {},
+  // [상세주석] 온라인 상대 입장 음성을 이미 낸 색상 기록(같은 상대는 한 번만, 재동기화 중복 방지)
+  joinVoiceSpoken: {},
+  // [상세주석] 온라인에서 내 색상이 확정됐는지 여부(방장은 처음부터 확정, 참가자는 방장 배정을 받아야 확정)
+  onlineColorAssigned: false,
   // [상세주석] 이번 온라인 게임의 대전 기록을 이미 저장했는지 여부(중복 저장 방지)
   recordSaved: false,
   // [상세주석] 게임 종료 여부
@@ -254,6 +263,10 @@ const G = {
   moveSound: localStorage.getItem("moveSound") !== "0",
   // [상세주석] 음성알림 켜기 여부(기본 켜기, 효과음과 별개로 저장)
   voiceAlert: localStorage.getItem("voiceAlert") !== "0",
+  // [상세주석] 이번 게임의 시작 음성을 이미 냈는지 여부(방장이 시작해 참가자 화면에서 원격으로 시작돼도 한 번만 낸다)
+  startVoiceSpoken: false,
+  // [상세주석] 브라우저 음성 합성이 사용자 누름으로 잠금 해제됐는지 여부(참가자는 시작 버튼을 누르지 않아 이 해제가 없으면 원격 음성이 막힌다)
+  voiceUnlocked: false, voicePrimeInFlight: false,
   // [상세주석] 이동 애니메이션 켜기 여부
   moveAnim: localStorage.getItem("moveAnim") !== "0", anim: null,
   // [상세주석] 입체 보기 켜기 여부
@@ -723,6 +736,8 @@ function newGame() {
   G.gameStartedAt = Date.now(); G.timerTurnKey = "";
   // [상세주석] 새 게임에서는 '서둘러요' 음성 기록을 초기화해 첫 차례부터 다시 안내한다
   G.hurryVoiceTurnKey = ""; G.hurryVoiceSpoken = false;
+  // [상세주석] 새 게임에서는 시작 음성 기록도 초기화해 방장·참가자 모두 다음 시작 때 다시 안내한다
+  G.startVoiceSpoken = false;
   G.started = false; G.paused = true;
   refreshTurnTimer();
   updateUI();
@@ -990,6 +1005,8 @@ function doMove(from, to) {
   // [상세주석] 실제로 말을 둔 순간에 이동 횟수를 1 늘린다(승리한 마지막 수도 포함, 시작 전은 0)
   G.moveCount++;
   G.lastFrom = from; G.lastTo = to; G.lastMover = color;
+  // [상세주석] 5칸 이상 점프면 음성으로 칭찬한다(내 말·오프라인 상대 말·온라인 내 이동 공통, 음성알림 켜졌을 때만)
+  speakGreatJumpVoice(from, to);
   startAnim(color, path);
   G.selected = null; G.legal = new Set();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -1002,6 +1019,8 @@ function doMove(from, to) {
     updateUI();
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.online && !G.applyingRemote) sendSync("STATE");
+    // [상세주석] 승리한 사람 이름을 불러 음성으로 축하한다(음성알림 켜졌을 때만)
+    speakWinnerVoice(color);
     showGameOver();
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
@@ -1279,7 +1298,10 @@ function aiMove() {
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
-  const aiPath = legalPath(bestFrom, bestTo);
+  // [상세주석] AI 이동 경로를 구한다(색상 인자를 함께 넘겨야 경로 계산이 된다)
+  const aiPath = legalPath(BLUE, bestFrom, bestTo);
+  // [상세주석] AI가 5칸 이상 점프해도 음성으로 칭찬한다(음성알림 켜졌을 때만)
+  speakGreatJumpVoice(bestFrom, bestTo);
   G.pieces.delete(key(bestFrom));
   G.pieces.set(key(bestTo), BLUE);
   // [상세주석] AI가 실제로 둔 순간에 이동 횟수를 1 늘린다(승리한 마지막 수도 포함)
@@ -1292,7 +1314,10 @@ function aiMove() {
     G.gameOver = true;
     G.winnerColor = BLUE;
     G.winnerMessage = tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!");
-    updateUI(); showGameOver();
+    updateUI();
+    // [상세주석] AI가 이겨도 색 이름을 불러 음성으로 축하한다(음성알림 켜졌을 때만)
+    speakWinnerVoice(BLUE);
+    showGameOver();
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
@@ -1304,8 +1329,13 @@ function aiMove() {
 // ---------- Pause / timer ----------
 // [상세주석] 시작/멈춤을 전환한다(온라인이면 상대와 동기화)
 function togglePause() {
+  // [상세주석] 시작 버튼을 누르기 전 이미 시작된 게임인지 기억한다(일시정지 후 재개와 구분)
+  const wasStarted = G.started;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused) resumeGame(); else pauseGame();
+  // [상세주석] 이 기기에서 시작 버튼을 눌러 게임을 처음 시작하면 음성으로 응원한다(상대가 시작한 경우의 원격 시작 음성과 중복되지 않게 한 번만)
+  if (!wasStarted && G.started && !G.paused && !G.gameOver)
+    speakGameStartVoiceOnce();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("PAUSE");
 }
@@ -1363,6 +1393,155 @@ function isMyTurn() {
   // [상세주석] 한 기기로 번갈아 두는 오프라인 대전에서는 지금 차례인 사람이 이 기기에서 둔다
   return true;
 }
+// [상세주석] 사용자 누름(참가·방 만들기·시작·말 누르기 등) 안에서 무음 음성을 한 번 재생해 브라우저 음성 잠금을 푼다
+// [상세주석] 방장은 시작 버튼을 눌러 음성이 풀리지만, 참가자는 시작·입장·상대 점프·승리·서둘러요가 모두 원격 메시지나 타이머에서 와서
+// [상세주석] 이 해제가 없으면 브라우저가 그 음성들을 조용히 막거나 멈춘 대기열에 쌓아 참가자 화면에서만 아무 음성도 안 나온다
+function primeVoiceAlert() {
+  // [상세주석] 음성알림이 꺼졌거나 이미 풀렸거나 해제 중이면 다시 하지 않는다
+  if (!G.voiceAlert || G.voiceUnlocked || G.voicePrimeInFlight) return;
+  // [상세주석] 음성 합성을 지원하지 않는 브라우저에서도 게임이 멈추지 않게 감싼다
+  try {
+    // [상세주석] 음성 합성 기능이 없으면 조용히 마친다
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+    // [상세주석] 이미 음성이 재생 중이면 잠금이 풀린 것으로 보고, 재생 중인 음성을 취소해 끊지 않는다
+    if (window.speechSynthesis.speaking) { G.voiceUnlocked = true; return; }
+    // [상세주석] 잠긴 채 재생되지 못하고 쌓인 옛 음성 대기열은 버린다(뒤늦게 한꺼번에 몰아 재생되는 것 방지)
+    if (window.speechSynthesis.pending) window.speechSynthesis.cancel();
+    // [상세주석] 들리지 않는 빈 음성으로 잠금만 푼다(실제 안내는 이 뒤에 이어서 재생된다)
+    const utterance = new SpeechSynthesisUtterance("");
+    // [상세주석] 음성 언어를 현재 표시 언어에 맞춘다
+    utterance.lang = G.english ? "en-US" : "ko-KR";
+    // [상세주석] 잠금 해제용이라 소리 크기는 0으로 둔다
+    utterance.volume = 0;
+    // [상세주석] 해제 시도가 겹치지 않게 표시한다
+    G.voicePrimeInFlight = true;
+    // [상세주석] 무음 음성이 시작되거나 끝나면 잠금이 풀린 것으로 기록한다
+    const done = () => { G.voicePrimeInFlight = false; G.voiceUnlocked = true; };
+    utterance.onstart = done;
+    utterance.onend = done;
+    // [상세주석] 실패하면 풀린 것으로 보지 않고 다음 누름 때 다시 시도한다
+    utterance.onerror = () => { G.voicePrimeInFlight = false; };
+    // [상세주석] 멈춰 있는 음성 합성이 있으면 다시 재생 상태로 돌린다
+    if (window.speechSynthesis.resume) window.speechSynthesis.resume();
+    // [상세주석] 사용자 누름 안에서 무음 음성을 재생해 이후 원격 음성도 나올 수 있게 한다
+    window.speechSynthesis.speak(utterance);
+    // [상세주석] 빈 음성의 시작·종료 신호를 안 주는 브라우저에서도 다음 누름 때 다시 시도할 수 있게 표시만 푼다(풀렸다고 단정하지 않는다)
+    setTimeout(() => { G.voicePrimeInFlight = false; }, 3000);
+  } catch (e) { G.voicePrimeInFlight = false; }
+}
+// [상세주석] 화면을 누르거나 키를 누를 때마다 음성 잠금 해제를 시도한다(참가 버튼을 누르는 순간 풀려 입장 음성부터 나온다)
+["click", "touchend", "keydown"].forEach(ev =>
+  document.addEventListener(ev, primeVoiceAlert, true));
+// [상세주석] 브라우저 음성 목록이 늦게 준비되는 경우를 위해 목록이 바뀌면 미리 불러 둔다
+try {
+  if (window.speechSynthesis && window.speechSynthesis.addEventListener)
+    window.speechSynthesis.addEventListener("voiceschanged", () => {
+      try { window.speechSynthesis.getVoices(); } catch (e) {}
+    });
+} catch (e) {}
+// [상세주석] 음성알림이 켜져 있을 때만 현재 언어로 문장을 음성 합성으로 읽어준다(효과음 설정과는 별개)
+function speakVoiceAlert(koText, enText) {
+  // [상세주석] 음성알림이 꺼져 있으면 아무 소리도 내지 않는다
+  if (!G.voiceAlert) return;
+  // [상세주석] 음성 합성을 지원하지 않는 브라우저에서도 게임이 멈추지 않게 감싼다
+  try {
+    // [상세주석] 음성 합성 기능이 없으면 조용히 마친다
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+    // [상세주석] 현재 언어에 맞는 음성 문장을 만든다
+    const utterance = new SpeechSynthesisUtterance(tr(koText, enText));
+    // [상세주석] 음성 언어를 현재 표시 언어에 맞춘다
+    utterance.lang = G.english ? "en-US" : "ko-KR";
+    // [상세주석] 현재 언어와 맞는 목소리가 있으면 골라 쓴다(언어만 지정하면 목소리가 없어 조용히 넘어가는 기기 방지)
+    const voices = window.speechSynthesis.getVoices
+      ? window.speechSynthesis.getVoices() : [];
+    // [상세주석] 언어 코드 앞부분(ko/en)이 맞는 첫 목소리를 찾는다
+    const voice = voices.find(v =>
+      String(v.lang || "").toLowerCase().startsWith(G.english ? "en" : "ko"));
+    // [상세주석] 맞는 목소리가 있을 때만 지정하고, 없으면 브라우저 기본 목소리에 맡긴다
+    if (voice) utterance.voice = voice;
+    // [상세주석] 목소리가 빠르고 경박하게 들리지 않게 속도는 0.92, 음높이는 1.0으로 차분하되 조금 경쾌하게 맞춘다
+    utterance.rate = 0.92;
+    utterance.pitch = 1.0;
+    // [상세주석] 실제 음성이 재생되기 시작하면 잠금이 풀린 것으로 기록해 무음 해제를 반복하지 않는다
+    utterance.onstart = () => { G.voiceUnlocked = true; };
+    // [상세주석] 멈춰 있는 음성 합성이 있으면 다시 재생 상태로 돌린 뒤 말한다(멈춘 대기열에 쌓여 안 나오는 것 방지)
+    if (window.speechSynthesis.paused && window.speechSynthesis.resume)
+      window.speechSynthesis.resume();
+    // [상세주석] 음성을 재생한다(앞 음성이 있으면 그 뒤에 이어서 읽힌다)
+    window.speechSynthesis.speak(utterance);
+  } catch (e) {}
+}
+// [상세주석] 새 게임 시작 음성을 한 판에 한 번만 낸다(내가 시작 버튼을 눌렀든, 방장이 시작해 원격으로 시작됐든 방장·참가자 모두)
+function speakGameStartVoiceOnce() {
+  // [상세주석] 이미 냈거나 게임이 끝났으면 다시 내지 않는다(일시정지 후 재개·재동기화 중복 방지)
+  if (G.startVoiceSpoken || G.gameOver) return;
+  // [상세주석] 음성알림이 꺼져 있을 때 시작했으면 나중에 켜도 뒤늦게 말하지 않게 먼저 낸 것으로 표시한다
+  G.startVoiceSpoken = true;
+  // [상세주석] 시작 응원 음성을 낸다(음성알림 켜졌을 때만)
+  speakVoiceAlert("게임 시작! 행운을 빌어요", "Game start! Good luck!");
+}
+// [상세주석] 승리한 사람 이름을 불러 음성으로 축하한다(온라인은 그 색상 참가자 이름, 없으면 색 이름, 오프라인은 색 이름)
+function speakWinnerVoice(color) {
+  // [상세주석] 승리 색상이 없으면 내지 않는다
+  if (!color) return;
+  // [상세주석] 온라인이면 그 색상 참가자 이름을 찾는다(내 색상이면 설정에 등록한 내 이름)
+  const personName = G.online
+    ? cleanName(color === G.myColor ? cleanMyName(G.playerName) : G.playerNames[color]) : "";
+  // [상세주석] 이름이 있으면 이름을 불러 축하한다
+  if (personName) {
+    speakVoiceAlert(personName + " 님, 축하해요! 승리했어요!",
+                    personName + ", congratulations! You win!");
+    return;
+  }
+  // [상세주석] 이름이 없거나 오프라인이면 색 이름을 불러 축하한다
+  const koColor = color === RED ? "빨강" : color === BLUE ? "파랑" : "노랑";
+  const enColor = color === RED ? "Red" : color === BLUE ? "Blue" : "Yellow";
+  speakVoiceAlert(koColor + ", 축하해요! 승리했어요!",
+                  enColor + ", congratulations! You win!");
+}
+// [상세주석] 온라인 상대가 입장하면 그 사람 이름을 불러 입장했다고 음성으로 안내한다(음성알림 켜졌을 때만, 같은 상대는 한 번만)
+function speakOpponentJoinedVoice(color) {
+  // [상세주석] 온라인이 아니거나 유효하지 않은 색상이거나 내 색상이면 안내하지 않는다
+  if (!G.online || color < RED || color > YELLOW || color === G.myColor) return;
+  // [상세주석] 같은 상대(같은 색상)에 대해 이미 안내했으면 재동기화·반복 메시지로 다시 말하지 않는다
+  if (G.joinVoiceSpoken[color]) return;
+  // [상세주석] 음성알림이 꺼져 있을 때 입장했으면 나중에 켜도 뒤늦게 말하지 않게 먼저 안내한 것으로 표시한다
+  G.joinVoiceSpoken[color] = true;
+  // [상세주석] 그 색상 상대의 등록된 이름을 찾는다
+  const personName = cleanName(G.playerNames[color]);
+  // [상세주석] 이름이 있으면 이름을 불러 입장했다고 안내한다
+  if (personName) {
+    speakVoiceAlert(personName + "님이 입장했어요",
+                    personName + " has joined");
+    return;
+  }
+  // [상세주석] 이름이 없으면 색 이름으로 대신해 입장했다고 안내한다
+  const koColor = color === RED ? "빨간색" : color === BLUE ? "파란색" : "노란색";
+  const enColor = color === RED ? "Red" : color === BLUE ? "Blue" : "Yellow";
+  speakVoiceAlert(koColor + " 상대가 입장했어요",
+                  enColor + " has joined");
+}
+// [상세주석] 참가 현황(입장한 색상 글자)에 들어 있는 상대들을 확인해 새로 입장한 상대만 음성으로 안내한다
+function announceJoinedOpponentsVoice() {
+  // [상세주석] 온라인이 아니거나 참가자가 아직 내 색상을 배정받지 못했으면 미룬다(내 색상을 상대로 오인 방지, 배정 메시지가 오면 그때 안내한다)
+  if (!G.online || (!G.isHost && !G.onlineColorAssigned)) return;
+  // [상세주석] 참가 현황 문자열(예: RB, RBY)을 읽는다
+  const roster = String(G.rosterJoined || "");
+  // [상세주석] 빨강·파랑·노랑 순서로 입장 여부를 확인한다
+  for (const c of [RED, BLUE, YELLOW]) {
+    // [상세주석] 색상에 대응하는 참가 현황 글자를 정한다
+    const letter = c === RED ? "R" : c === BLUE ? "B" : "Y";
+    // [상세주석] 입장한 상대이면 이름을 불러 안내한다(같은 상대는 함수 안에서 한 번으로 막는다)
+    if (roster.includes(letter)) speakOpponentJoinedVoice(c);
+  }
+}
+// [상세주석] 한 번에 5칸 이상 떨어진 곳으로 점프하면 음성으로 칭찬한다(내 말·상대 말·AI 모두)
+function speakGreatJumpVoice(from, to) {
+  // [상세주석] 출발지나 도착지가 없으면 내지 않는다
+  if (!from || !to) return;
+  // [상세주석] 출발지에서 도착지까지의 칸 수(육각 거리)가 5칸 이상일 때만 칭찬한다
+  if (hexDist(from, to) >= 5) speakVoiceAlert("멋진 점프예요", "Great jump!");
+}
 // [상세주석] 내 차례 제한시간이 10초 미만으로 남으면 '서둘러요' 음성을 차례마다 한 번만 낸다
 function checkHurryVoice() {
   // [상세주석] 지금 차례 식별자(차례 색상/이동 수/방 번호)를 만든다
@@ -1386,17 +1565,8 @@ function checkHurryVoice() {
   if (remainMs <= 0 || remainMs >= 10000) return;
   // [상세주석] 음성 재생에 실패해도 같은 차례에 반복하지 않게 먼저 표시한다
   G.hurryVoiceSpoken = true;
-  // [상세주석] 음성 합성을 지원하지 않는 브라우저에서도 게임이 멈추지 않게 감싼다
-  try {
-    // [상세주석] 음성 합성 기능이 없으면 조용히 마친다
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
-    // [상세주석] 현재 언어에 맞는 '서둘러요' 음성 문장을 만든다
-    const utterance = new SpeechSynthesisUtterance(tr("서둘러요", "Hurry up"));
-    // [상세주석] 음성 언어를 현재 표시 언어에 맞춘다
-    utterance.lang = G.english ? "en-US" : "ko-KR";
-    // [상세주석] '서둘러요' 음성을 재생한다
-    window.speechSynthesis.speak(utterance);
-  } catch (e) {}
+  // [상세주석] 공용 음성 함수로 '서둘러요'를 읽어준다(음성알림 켜졌을 때만)
+  speakVoiceAlert("서둘러요", "Hurry up");
 }
 setInterval(() => {
   // [상세주석] 멈춤·종료 중에는 표시를 다시 그리지 않는다
@@ -1470,6 +1640,10 @@ function startOnline(host) {
   G.guestColors = {};
   // [상세주석] 이전 상대 이름들을 비우고 기록 저장 여부를 초기화한다
   G.playerNames = {}; G.recordSaved = false;
+  // [상세주석] 새 온라인 방에서는 상대 입장 음성 기록도 비워 이번 방 상대는 다시 한 번씩 안내한다
+  G.joinVoiceSpoken = {};
+  // [상세주석] 방장은 내 색상이 처음부터 확정이고, 참가자는 방장의 색상 배정을 받을 때까지 미확정이다
+  G.onlineColorAssigned = host;
   G.rosterJoined = host ? "R" : "";
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (host) {
@@ -1590,6 +1764,8 @@ function onOnlineMessage(msg) {
       toast(G.waitingOpponent
         ? tr("한 명이 참가했어요. 한 명 더 기다려요", "One joined. Waiting for one more")
         : tr("상대가 참가했어요", "Opponent joined"));
+      // [상세주석] 방장은 참가자 이름을 저장한 뒤 그 이름을 불러 입장했다고 음성으로 안내한다(같은 상대는 한 번만)
+      speakOpponentJoinedVoice(G.guestColors[f[0]]);
       updateUI();
     }
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
@@ -1632,6 +1808,10 @@ function onOnlineMessage(msg) {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (remoteMoves < G.moveCount) return;
   }
+  // [상세주석] 상대의 새 이동인지 가리기 위해 받기 전 이동 횟수를 기억한다(같은 상태 재전송 시 칭찬 중복 방지)
+  const prevMoveCount = G.moveCount;
+  // [상세주석] 방장이 시작 버튼을 눌러 원격으로 시작되는 순간인지 가리기 위해 받기 전 시작·멈춤 상태를 기억한다
+  const prevStarted = G.started, prevPaused = G.paused;
   G.applyingRemote = true;
   G.swapHomes = f[2] === "1";
   G.pieceCount = parseInt(f[3], 10) || 15;
@@ -1645,7 +1825,11 @@ function onOnlineMessage(msg) {
   if (f.length > 9 && f[9].includes(":")) {
     const a = f[9].split(":");
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (a[0] === G.myId) G.myColor = parseInt(a[1], 10);
+    if (a[0] === G.myId) {
+      G.myColor = parseInt(a[1], 10);
+      // [상세주석] 방장에게 내 색상을 배정받았으므로 이후 상대 입장 음성을 안내할 수 있다
+      G.onlineColorAssigned = true;
+    }
   }
   G.vsAi = false;
   G.waitingOpponent = f.length > 10 && f[10] === "1";
@@ -1689,6 +1873,8 @@ function onOnlineMessage(msg) {
   if (f.length > 20) { const el = parseInt(f[20], 10) || 0; if (el > 0) G.gameStartedAt = Date.now() - el; }
   // [상세주석] 이름 정보 필드가 있으면 상대 이름을 합친다(구버전은 없음)
   mergeNames(f);
+  // [상세주석] 이름과 참가 현황을 반영한 뒤 새로 입장한 상대가 있으면 이름을 불러 음성으로 안내한다(같은 상대는 한 번만, 재동기화 중복 방지)
+  announceJoinedOpponentsVoice();
   // [상세주석] 선공 색상 필드(인덱스 24)가 있고 유효하면 갱신한다(구버전 메시지는 없음)
   if (f.length > 24) {
     // [상세주석] 받은 선공 색상 번호를 읽는다
@@ -1718,6 +1904,22 @@ function onOnlineMessage(msg) {
     }
   }
   G.applyingRemote = false;
+  // [상세주석] 상대가 새 게임을 시작했으면 음성·종료 표시 기록을 초기화한다(안 그러면 참가자는 두 번째 판부터 시작·승리 음성이 안 나온다)
+  if (f[1] === "NEW" || (!G.started && prevStarted)) {
+    G.startVoiceSpoken = false;
+    G.hurryVoiceTurnKey = ""; G.hurryVoiceSpoken = false;
+    G.gameOverShown = false; G.recordSaved = false;
+  }
+  // [상세주석] 방장이 시작 버튼을 눌러 이 화면이 원격으로 처음 시작·재개되면 참가자도 시작 음성을 한 번 듣는다
+  // [상세주석] (예전에는 시작 버튼을 누른 기기에서만 나와 참가자 화면에서는 시작 음성이 없었다)
+  if (G.started && !G.paused && (!prevStarted || prevPaused))
+    speakGameStartVoiceOnce();
+  // [상세주석] 상대의 새 이동이 5칸 이상 점프면 참가자 화면에서도 음성으로 칭찬한다(음성알림 켜졌을 때만)
+  // [상세주석] 이동 메시지를 놓쳐 주기 동기화(SYNC)로 따라잡은 경우도 칭찬하되, 같은 상태 재전송은 이동 횟수가 안 늘어 중복되지 않는다
+  if ((f[1] === "STATE" || f[1] === "SYNC") && G.moveCount > prevMoveCount)
+    speakGreatJumpVoice(G.lastFrom, G.lastTo);
+  // [상세주석] 온라인 참가자도 내 차례에 10초 미만 안내를 놓치지 않게 받은 상태를 적용한 직후 바로 검사한다
+  checkHurryVoice();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "STATE" && G.lastFrom && G.lastTo) {
     const dist = hexDist(G.lastFrom, G.lastTo);
@@ -1735,7 +1937,12 @@ function onOnlineMessage(msg) {
   }
   updateUI();
   // [상세주석] 상대가 이겨 게임이 끝났으면 종료 창과 기록 저장을 한 번만 한다
-  if (G.gameOver && !G.gameOverShown) { G.gameOverShown = true; showGameOver(); }
+  if (G.gameOver && !G.gameOverShown) {
+    G.gameOverShown = true;
+    // [상세주석] 승리한 사람 이름을 불러 음성으로 축하한다(이름 정보 합친 뒤, 음성알림 켜졌을 때만, 한 번만)
+    speakWinnerVoice(G.winnerColor);
+    showGameOver();
+  }
 }
 
 class MqttWs {
@@ -2343,7 +2550,7 @@ function drawBadges(g) {
 
 // ---------- Touch ----------
 // [상세주석] 터치 시작 정보(탭/드래그 구분용)
-let touchStart = null, pinchDist = 0, pinchZoom = 1, lastTapAt = 0;
+let touchStart = null, pinchDist = 0, pinchZoom = 1;
 canvas.addEventListener("touchstart", e => {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (e.touches.length === 2) {
@@ -2378,20 +2585,9 @@ canvas.addEventListener("touchend", e => {
     const t = e.changedTouches[0];
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (Math.hypot(t.clientX - touchStart.x, t.clientY - touchStart.y) < 12) {
-      const now = Date.now();
-      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-      if (now - lastTapAt < 320) {
-        // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-        if (zoom > 1.01) { zoom = 1; panX = 0; panY = 0; }
-        // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
-        else zoom = 2.2;
-        draw();
-        lastTapAt = 0;
-      } else {
-        lastTapAt = now;
-        const rect = canvas.getBoundingClientRect();
-        tapAt(t.clientX - rect.left, t.clientY - rect.top);
-      }
+      // [상세주석] 판을 두 번 눌러도 확대/초기화하지 않는다. 실수로 눌러 갑자기 커지는 일을 막기 위해서다.
+      const rect = canvas.getBoundingClientRect();
+      tapAt(t.clientX - rect.left, t.clientY - rect.top);
     }
   }
   touchStart = null;
@@ -2879,7 +3075,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.9", "Version 3.1.9") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.16", "Version 3.1.16") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -2919,6 +3115,8 @@ function setVoiceAlert(v) {
   G.voiceAlert = v;
   // [상세주석] 껐다 켜도 유지되게 브라우저에 저장한다
   localStorage.setItem("voiceAlert", v ? "1" : "0");
+  // [상세주석] 음성알림을 켜는 이 누름 안에서 브라우저 음성 잠금도 풀어 이후 원격 음성이 나오게 한다
+  if (v) primeVoiceAlert();
   // [상세주석] 설정 창을 다시 그려 선택 표시를 바꾼다
   showSettings();
 }
@@ -3041,11 +3239,34 @@ window.addEventListener("beforeunload", e => {
   }
 });
 
-// [상세주석] `showHelp` 관련 값/처리(show Help)
+// [상세주석] 게임 방법: 꼭 알아야 할 것만 색상 제목 칸으로 나눠 보여준다
 function showHelp() {
-  const text = G.english ? "[Board and pieces]\n121 holes, 37 in the white centre, 15 in each of the six camps. Neighbouring camps share one corner hole. Camp colours: yellow (top/bottom), red (upper-left/lower-right), blue (upper-right/lower-left).\n\n[Match types]\nChoose with the 🎮 Match Type button below.\n• Online 2 Players / Online 3 Players\n• vs AI: same colour across (15), yellow home swap (15/17)\n• 2 Players (one phone): same colour across (15), yellow home swap (15/17)\n• 3 Players (one phone): red, blue and yellow, 15 each, starting in non-adjacent camps.\nIn vs-AI same colour, the board is rotated so your red camp is at the bottom centre.\n\n[17-piece rule]\nOne extra piece sits at each end of the front row of five, one row inside the neighbouring camp. You may leave only to the front row and enter only into that hole, but chained jumps may pass through. You cannot stay inside another colour's camp beyond its first row.\n\n[Moving]\n• Tap your piece to see legal destinations in green, including chained jumps.\n• With hints hidden, tapping an unreachable hole shows a red mark.\n• Jumped pieces are not captured.\n• Fill your goal camp to win; an opponent piece on a shared corner does not block the win.\n\n[Arrived pieces and win rate]\nUnder the large turn line, fixed cells in 3 rows of 2 always stay in the same places: row 1 is match type and arrived pieces (how many pieces of each colour are in the goal camp; yellow is — in 2-player games); row 2 left starts with [Limit seconds left] ([Limit --] when there is no limit), then the move count and elapsed time, and row 2 right is the estimated win rate for every colour (yellow is — in 2-player games); row 3 left starts with [Room code] ([Room —] offline), then each colour's name (long names are cut to their first 2 characters, all three in 3-player games), and row 3 right is the undo count. The red, blue and yellow balls in the right-hand arrived, win-rate and undo rows line up exactly vertically. The move count is 0 before the game starts and equals the number of moves actually played, including the winning move; a turn that only passes on timeout or with no legal move is not counted. How the win rate is calculated: for each colour, every piece is scored by how far it still is from the goal home (the remaining distance). The farther a piece is, the more points are deducted, and the piece left furthest behind costs extra. Each piece already in the goal home adds points, and the bonus grows as more pieces arrive. Pieces still in the starting home lose points. The colours' scores are then compared and split into percentages that add up to 100%. The more moves have been played, the more clearly the same score gap shows in the percentages. When the game ends, the winner shows 100% and the others 0%. It is only an estimate based on the current position, not a guarantee, and it can change with every move.\n\n[Online play]\nRegister your name in Settings (up to 5 characters; the banner may truncate it to the first 2 characters) and it is shown to online opponents. When creating or joining a room you can choose your colour; Auto means host red then join order, and if your colour is taken you get an automatic one. The host also chooses the first colour when creating the room (Auto = Red first; Yellow is available in 3-player), and guests follow the host's setting. Finished online games are saved in Match Records (opponent, your colour, win/loss, moves, elapsed time), viewable in Settings. The end dialog shows your total record against that opponent, and Match Records lists wins/losses per opponent, and records can be deleted all at once or per opponent. The banner shows [Room code] first on the left of row 3, followed by each colour's name cut to its first 2 characters if long. Turn order: red → blue → yellow. You hear a sound when your opponent moves too. The move time limit and hint setting follow the host; guests cannot change them. When the game ends, both sides see which colour won. Status is shown in fixed 3-row, 2-column cells (match type / arrived pieces, [Limit], move count and elapsed time / win rates for all colours, [Room] and names cut to 2 characters / undo count) in the same places before, during and after a game, so the board never shifts.\n\n[AI]\nDifficulty: Easy / Normal / Hard (default Hard). Hard looks ahead but thinks for at most 2.5 seconds.\n\n[Settings and extras]\n• Move time limit: Off/10/15/20/25/30s. With Off, a turn never passes on timeout. If Voice Alert is on (default on, separate from sound effects) and less than 10 seconds remain on your turn, it says “Hurry up” once per turn.\n• Hints, sound effects, voice alert, move animation, screen orientation, keep-screen-on. Settings persist.\n• Press ▶ Start to begin; it becomes ⏸ Pause. Paused time is excluded.\n• New game asks for confirmation; the end shows the number of moves actually played (including the winning move) and elapsed time.\n• Undo is limited to 5 times per game; the undo cell shows every colour's undo count (yellow is — in 2-player games). Online, you can request an undo only after your move and before your opponent moves, and it happens only if your opponent approves.\n• Pinch to zoom, drag to pan, double-tap to zoom/reset.\n• ⟳ Rotate turns the board by 1/6; tapping a camp badge brings that camp to the bottom.\n• Korean/English toggle; version shown in Settings." : "【게임판과 말】\n구멍 121개, 가운데 흰 부분 37개, 여섯 진영은 각각 15개입니다. 이웃 진영끼리는 모서리 구멍 하나를 나눠 씁니다. 진영 색은 노랑(위·아래), 빨강(왼쪽 위·오른쪽 아래), 파랑(오른쪽 위·왼쪽 아래)입니다.\n\n【대전 방식】\n아래 🎮 대전 방식 버튼에서 고릅니다.\n• 온라인 2인 대전 / 온라인 3인 대전\n• AI 대전: 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 2인 대전(한 휴대폰): 같은 색 반대편 15개, 노란색 집 바꾸기 15개·17개\n• 3인 대전(한 휴대폰): 빨강·파랑·노랑 15개씩, 서로 붙지 않은 진영에서 시작해 반대편 같은 색으로 갑니다.\nAI 같은 색 반대편에서는 내 빨간 진영이 아래쪽 중앙에 오게 판을 돌려 보여줍니다.\n\n【17개 규칙】\n앞줄 5개 양옆에 말 1개씩 더 놓습니다. 그 자리는 이웃 진영 안쪽 한 줄입니다. 나갈 때는 앞줄이 도착지여야 하고, 들어갈 때도 그 자리로 들어가야 합니다. 다만 다른 말을 여러 번 뛰어넘어 지나가는 것은 됩니다. 다른 색 진영 안쪽에 머무는 것은 안 되고, 첫 줄까지만 들어갈 수 있습니다.\n\n【말 움직이기】\n• 내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 여러 번 점프가 모두 표시됩니다.\n• 힌트를 숨긴 상태에서 갈 수 없는 곳을 누르면 빨간 표시와 안내가 나옵니다.\n• 점프해도 상대 말은 잡히지 않습니다.\n• 목표 진영을 다 채우면 이깁니다. 공유 모서리에 상대 말이 남아 있어도 승리가 막히지 않습니다.\n\n【도착·승률】\n큰 차례 안내 아래 고정 칸은 3줄 2열로 항상 같은 자리에 있습니다. 1줄은 대전 방식과 도착(색상별로 목표 집에 들어간 말 개수; 2인 대전에서는 노랑이 —), 2줄 왼쪽은 제일 앞의 [제한 남은 초](제한이 없으면 [제한 --]) 뒤에 이동 횟수·경과 시간, 2줄 오른쪽은 모든 색상의 승률 추정치(2인 대전에서는 노랑이 —), 3줄 왼쪽은 제일 앞의 [방번호 번호](오프라인은 [방번호 —]) 뒤에 색별 이름(긴 이름은 앞 2글자씩만 표시, 3인은 세 명 모두), 3줄 오른쪽은 무르기 횟수(빨강·파랑·노랑 모두, 2인이면 노랑은 —)입니다. 오른쪽 도착·승률·무르기 세 줄의 빨강·파랑·노랑 공은 각각 세로로 정확히 맞춰 표시됩니다. 이동 횟수는 시작 전 0이며 실제로 둔 수와 같고, 승리한 마지막 수도 포함합니다. 시간 초과나 둘 곳이 없어 차례만 넘어간 경우는 이동 횟수에 세지 않습니다. 승률은 이렇게 계산합니다. 색상마다 말 하나하나가 목표 집에서 얼마나 떨어져 있는지(남은 거리)를 재서, 멀수록 점수를 많이 깎고, 가장 뒤에 처진 말은 따로 더 깎습니다. 목표 집에 들어간 말은 한 개마다 점수를 더하고, 들어간 말이 많을수록 보너스가 커집니다. 아직 출발 집에 남아 있는 말은 점수를 깎습니다. 이렇게 구한 색상별 점수를 서로 비교해 합계 100%가 되는 비율로 나눈 것이 승률입니다. 지금까지 둔 수가 많을수록 같은 점수 차이도 승률에 더 또렷하게 반영됩니다. 게임이 끝나면 승자 100%, 나머지는 0%로 표시됩니다. 실제 승패를 보장하는 값이 아니라 현재 위치를 바탕으로 한 추정치이며, 한 수마다 달라질 수 있습니다.\n\n【온라인 대전】\n설정에서 내 이름을 미리 등록하면 온라인에서 상대에게 보입니다. 이름은 최대 5자까지 입력할 수 있고, 위쪽 표시에서는 앞 2글자만 보여 잘릴 수 있습니다. 방을 만들거나 참가할 때 말 색상을 고를 수 있고, 자동이면 방장 빨강·참가 순서대로 배정되며, 고른 색을 상대가 이미 쓰면 자동 배정됩니다. 선공은 방장이 방을 만들 때만 고르며(자동이면 빨강 선공, 3인에서는 노랑도 선택 가능), 참가자는 방장 설정을 따릅니다. 온라인 게임이 끝나면 상대 이름·내 색상·승패·이동 수·경과 시간이 대전 기록에 저장되고, 설정에서 볼 수 있습니다. 종료 창에는 그 상대와의 총 경기 승패가, 대전 기록에는 상대별 몇 승 몇 패인지 합계가 함께 나오고, 전체 또는 상대별로 기록을 지울 수 있습니다. 3인은 두 명이 다 들어올 때까지 기다리고, 위쪽 3줄 왼쪽 제일 앞 [방번호] 뒤에 색별 이름(긴 이름은 앞 2글자씩)이 나옵니다. 차례는 빨강 → 파랑 → 노랑 순서입니다. 상대가 말을 놓을 때도 소리가 납니다. 공격 제한시간과 힌트 보이기/숨기기는 방을 만든 사람의 설정으로 맞춰지며, 참가자는 바꿀 수 없습니다. 게임이 끝나면 양쪽 모두 어떤 말이 이겼는지 표시됩니다. 위쪽 상태는 1줄 모드/도착, 2줄 [제한]·이동 횟수·경과 시간/모든 색상 승률, 3줄 [방번호]·색별 이름(긴 이름은 앞 2글자씩)/무르기 횟수의 3줄 2열 고정 칸으로 시작 전·진행 중·종료 후 모두 같은 자리에 표시돼 보드가 밀리지 않습니다. 집 바꾸기에서 참가한 사람도 자기 진영이 아래쪽에 오게 판이 돌아갑니다. 다른 장소에서도 인터넷만 되면 됩니다. 모두 같은 버전을 써야 합니다.\n\n【AI】\n난이도는 쉬움·보통·어려움, 기본은 어려움입니다. 어려움은 상대 응수까지 내다보되 생각 시간은 2.5초로 제한했습니다.\n\n【설정과 편의 기능】\n• 공격 제한시간: 없음·10·15·20·25·30초. 없음이면 어떤 경우에도 시간 초과로 차례가 넘어가지 않습니다. 음성알림이 켜져 있으면(기본 켜기, 효과음과 별개) 내 차례에 제한시간이 10초 미만으로 남았을 때 차례마다 한 번 “서둘러요”라고 음성으로 알려줍니다.\n• 힌트 보이기/숨기기, 효과음·음성알림·이동 애니메이션 켜기/끄기, 화면 방향 자동/세로 고정/가로 고정, 화면유지 켬/끔. 설정은 껐다 켜도 유지됩니다.\n• 시작은 ▶ 시작 버튼으로, 누르면 ⏸ 멈춤으로 바뀝니다. 멈춘 시간은 경과 시간에서 빠집니다.\n• 새 게임은 확인 창을 거치고, 끝나면 실제로 둔 이동 횟수(승리한 마지막 수 포함)와 경과 시간이 나옵니다.\n• 무르기는 한 판에 5번까지만 할 수 있고, 위쪽 표시 칸에 빨강·파랑·노랑 모두의 무르기 횟수가 표시됩니다(2인이면 노랑은 —). 온라인에서는 내가 둔 뒤 상대가 두기 전까지만 무르기를 요청할 수 있고, 상대가 승인해야 무를 수 있습니다.\n• 판 확대·이동, 두 번 눌러 확대/복귀, 확대 초기화 버튼이 있습니다.\n• ⟳ 판 돌리기 버튼으로 판을 1/6씩 돌리고, 진영 꼭지점 배지를 누르면 그 진영이 아래로 옵니다.\n• 한국어/English 전환, 설정 아래 버전 표시.";
-  openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>"
-    + '<div class="helptext">' + text + "</div>"
+  // [상세주석] 항목별 제목·본문(한국어/영어)과 제목 색상·옅은 배경 색상
+  const ko = [
+    ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다."],
+    ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
+    ["시작과 제한시간", "▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다."],
+    ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n양쪽 모두 같은 버전을 써야 합니다."],
+    ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다."],
+    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기 버튼이나 진영 배지를 누르면 판이 돌아갑니다."]
+  ];
+  const en = [
+    ["Goal", "Move all your pieces into the goal home across the board to win.\nAn opponent piece on a shared corner does not block the win."],
+    ["Moving", "Tap your piece to see legal destinations in green. Side steps and chained jumps are allowed.\nJumped pieces are not captured.\nYou cannot finish inside another colour's camp beyond its first row, but you may pass through.\nIn 17-piece games, the extra pieces finish only on the front row or the extra holes."],
+    ["Start and time limit", "Press ▶ Start to begin the game.\nPaused time is excluded from the elapsed time.\nWith the time limit Off, a turn never passes on timeout."],
+    ["Online play", "Share or enter a room code to join.\nThe time limit, hints and first player follow the host; guests cannot change them.\nBoth sides must use the same version."],
+    ["Undo", "Each player may undo up to 5 times per game.\nOnline, request before your opponent moves; it happens only if they approve."],
+    ["Screen controls", "Pinch to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nTap Rotate or a camp badge to turn the board."]
+  ];
+  // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
+  const colors = [["#d63031", "#fdecec"], ["#2563c8", "#e9f2fd"], ["#148c5a", "#e8f8f0"],
+    ["#7c4db4", "#f3eefc"], ["#d67814", "#fdf4e6"], ["#466e82", "#ebf3f6"]];
+  const sections = G.english ? en : ko;
+  // [상세주석] 항목마다 색상 띠·제목·본문이 있는 칸을 만든다
+  const html = sections.map((sec, i) =>
+    '<div class="helpsec" style="background:' + colors[i][1] + ';border-left-color:' + colors[i][0] + '">'
+    + '<h3 style="color:' + colors[i][0] + '">' + sec[0] + "</h3><p>" + sec[1] + "</p></div>").join("");
+  openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>" + html
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

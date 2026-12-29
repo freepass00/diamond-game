@@ -3382,7 +3382,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.53", "Version 3.1.53") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 " + GAME_VERSION, "Version " + GAME_VERSION) + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3596,6 +3596,26 @@ function showHelp() {
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
+
+// [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
+const GAME_VERSION = "3.1.54";
+(function checkWebUpdate() {
+  try {
+    if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;
+    sessionStorage.setItem("updateChecked", GAME_VERSION);
+    fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
+      .then(r => r.text())
+      .then(t => {
+        const m = t.match(/GAME_VERSION = "([0-9.]+)"/) || t.match(/버전 ([0-9.]+)/);
+        if (!m) return;
+        const newer = m[1].split(".").map(Number), mine = GAME_VERSION.split(".").map(Number);
+        for (let i = 0; i < 3; i++) {
+          if (newer[i] > mine[i]) { location.replace(location.pathname + "?v=" + m[1].replace(/\./g, "")); return; }
+          if (newer[i] < mine[i]) return;
+        }
+      }).catch(() => {});
+  } catch (e) {}
+})();
 
 // ---------- Buttons ----------
 $("settingsBtn").addEventListener("click", showSettings);

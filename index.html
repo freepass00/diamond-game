@@ -1539,6 +1539,16 @@ function speakVoiceAlert(koText, enText) {
     utterance.pitch = 1.08;
     // [상세주석] 실제 음성이 재생되기 시작하면 잠금이 풀린 것으로 기록해 무음 해제를 반복하지 않는다
     utterance.onstart = () => { G.voiceUnlocked = true; };
+    // [상세주석] 목소리 지정 때문에 실패하면 지정을 풀고 기본 목소리로 한 번 더 시도한다
+    utterance.onerror = () => {
+      try {
+        const retry = new SpeechSynthesisUtterance(tr(koText, enText));
+        retry.lang = G.english ? "en-US" : "ko-KR";
+        retry.rate = 1.12; retry.pitch = 1.08;
+        window.speechSynthesis.resume && window.speechSynthesis.resume();
+        window.speechSynthesis.speak(retry);
+      } catch (e) {}
+    };
     // [상세주석] 참가자 화면은 음성이 멈춘 대기열에 쌓여 안 나올 수 있어, 쌓인 것을 비우고 다시 깨운 뒤 말한다
     const synth = window.speechSynthesis;
     const wasBusy = synth.speaking || synth.pending;

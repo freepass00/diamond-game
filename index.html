@@ -1481,8 +1481,7 @@ function primeVoiceAlert() {
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
     // [상세주석] 이미 음성이 재생 중이면 잠금이 풀린 것으로 보고, 재생 중인 음성을 취소해 끊지 않는다
     if (window.speechSynthesis.speaking) { G.voiceUnlocked = true; return; }
-    // [상세주석] 잠긴 채 재생되지 못하고 쌓인 옛 음성 대기열은 버린다(뒤늦게 한꺼번에 몰아 재생되는 것 방지)
-    if (window.speechSynthesis.pending) window.speechSynthesis.cancel();
+    // [상세주석] 대기열 취소는 크롬 음성을 멈춘 상태로 만들 수 있어 하지 않는다
     // [상세주석] 들리지 않는 빈 음성으로 잠금만 푼다(실제 안내는 이 뒤에 이어서 재생된다)
     const utterance = new SpeechSynthesisUtterance(".");
     // [상세주석] 음성 언어를 현재 표시 언어에 맞춘다
@@ -1540,11 +1539,18 @@ function speakVoiceAlert(koText, enText) {
     utterance.pitch = 1.08;
     // [상세주석] 실제 음성이 재생되기 시작하면 잠금이 풀린 것으로 기록해 무음 해제를 반복하지 않는다
     utterance.onstart = () => { G.voiceUnlocked = true; };
-    // [상세주석] 멈춰 있는 음성 합성이 있으면 다시 재생 상태로 돌린 뒤 말한다(멈춘 대기열에 쌓여 안 나오는 것 방지)
-    if (window.speechSynthesis.paused && window.speechSynthesis.resume)
-      window.speechSynthesis.resume();
-    // [상세주석] 음성을 재생한다(앞 음성이 있으면 그 뒤에 이어서 읽힌다)
-    window.speechSynthesis.speak(utterance);
+    // [상세주석] 참가자 화면은 음성이 멈춘 대기열에 쌓여 안 나올 수 있어, 쌓인 것을 비우고 다시 깨운 뒤 말한다
+    const synth = window.speechSynthesis;
+    const wasBusy = synth.speaking || synth.pending;
+    if (wasBusy) synth.cancel();
+    if (synth.resume) synth.resume();
+    // [상세주석] 취소 직후 바로 말하면 크롬이 버릴 수 있어 잠깐 뒤에 재생한다
+    setTimeout(() => {
+      try {
+        if (synth.resume) synth.resume();
+        synth.speak(utterance);
+      } catch (e) {}
+    }, wasBusy ? 80 : 0);
   } catch (e) {}
 }
 // [상세주석] 새 게임 시작 음성을 한 판에 한 번만 낸다(내가 시작 버튼을 눌렀든, 방장이 시작해 원격으로 시작됐든 방장·참가자 모두)
@@ -3461,7 +3467,7 @@ function setVoiceAlert(v) {
   // [상세주석] 껐다 켜도 유지되게 브라우저에 저장한다
   localStorage.setItem("voiceAlert", v ? "1" : "0");
   // [상세주석] 음성알림을 켜는 이 누름 안에서 브라우저 음성 잠금도 풀어 이후 원격 음성이 나오게 한다
-  if (v) primeVoiceAlert();
+  if (v) { primeVoiceAlert(); speakVoiceAlert("음성 안내를 켰어요", "Voice alerts on"); }
   // [상세주석] 설정 창을 다시 그려 선택 표시를 바꾼다
   showSettings();
 }
@@ -3637,7 +3643,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.57";
+const GAME_VERSION = "3.1.58";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

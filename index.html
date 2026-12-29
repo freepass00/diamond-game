@@ -121,7 +121,7 @@
                margin:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px); z-index:41;
                background:rgba(250,243,228,.55); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); border-top:1px solid rgba(225,210,180,.7); }
   /* 확인 버튼은 선택 버튼의 노란색과 구분되게 옅은 연두색으로, 너무 튀지 않게 */
-  .sticky-ok .primary { background:linear-gradient(#e3ecc9,#cddca9); border-color:#8aa15c; }
+  .dlgbtns.sticky-ok .primary { background:linear-gradient(#e3ecc9,#cddca9); border-color:#8aa15c; }
   .card { display:flex; align-items:center; gap:12px; width:100%; text-align:left;
           padding:12px 14px; margin-bottom:10px; border-radius:14px; }
   .card .icon { font-size:26px; width:44px; text-align:center; flex:none; }
@@ -3163,7 +3163,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.38", "Version 3.1.38") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.39", "Version 3.1.39") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

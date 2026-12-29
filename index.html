@@ -1783,8 +1783,10 @@ function startOnline(host) {
   G.applyingRemote = false;
   G.mqtt = new MqttWs(G.roomCode, G.myId);
   G.mqtt.onMessage = onOnlineMessage;
+  let connectToastShown = false;
   G.mqtt.onConnected = () => {
-    toast(tr("온라인 방에 연결됐어요", "Connected to the room"));
+    // [상세주석] 연결 안내는 처음 한 번만 보여준다(재연결이 반복돼도 계속 뜨지 않게)
+    if (!connectToastShown) { connectToastShown = true; toast(tr("온라인 방에 연결됐어요", "Connected to the room")); }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     // [상세주석] 참가할 때 내 이름과 희망 색상을 함께 보낸다(구버전 방장은 무시)
     if (!G.isHost) G.mqtt.publish(G.myId + "~HELLO~" + cleanMyName(G.playerName) + "~" + G.preferredColor + "~" + GAME_VERSION);
@@ -1844,8 +1846,10 @@ function restoreOnlineSession() {
   decode(saved.board);
   G.mqtt = new MqttWs(G.roomCode, G.myId);
   G.mqtt.onMessage = onOnlineMessage;
+  let reconnectToastShown = false;
   G.mqtt.onConnected = () => {
-    toast(tr("온라인 방에 다시 연결됐어요", "Reconnected to the room"));
+    // [상세주석] 다시 연결 안내는 처음 한 번만 보여준다(재연결이 반복돼도 계속 뜨지 않게)
+    if (!reconnectToastShown) { reconnectToastShown = true; toast(tr("온라인 방에 다시 연결됐어요", "Reconnected to the room")); }
     if (!G.isHost) G.mqtt.publish(G.myId + "~HELLO~" + cleanMyName(G.playerName) + "~" + G.preferredColor + "~" + GAME_VERSION);
     else if (!G.waitingOpponent) sendSync("STATE");
   };
@@ -3595,7 +3599,7 @@ function showGameOver() {
     + tr("경과 시간: ", "Elapsed time: ") + elapsedText() + currentOpponentTotalsText()
     + "<br>" + tr("다시 게임할까요?", "Play again?")
     + '</div><div class="dlgbtns">'
-    + '<button onclick="closeSheet()">' + tr("그만하기", "Stop") + "</button>"
+    + '<button onclick="closeSheet();stopOnline();updateUI()">' + tr("그만하기", "Stop") + "</button>"
     + '<button class="primary" onclick="closeSheet();newGame()">'
     + tr("다시 게임하기", "Play Again") + "</button></div>");
 }
@@ -3633,6 +3637,8 @@ function cancelExit() {
 // [상세주석] 종료를 확정하면 막이 기록들을 지나 이전 페이지로 나간다
 function confirmExit() {
   exitingGame = true;
+  // [상세주석] 종료를 확정하면 온라인 연결과 저장된 방 정보를 지워 다시 연결되지 않게 한다
+  stopOnline();
   closeSheet();
   history.back();
 }
@@ -3678,7 +3684,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.63";
+const GAME_VERSION = "3.1.64";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

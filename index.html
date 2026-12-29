@@ -65,10 +65,10 @@
             color:#fff; border:1px solid rgba(255,255,255,.45);
             box-shadow:0 2px 5px rgba(0,0,0,.18); }
   /* 큰 글씨 차례 안내: 항상 한 줄 고정 높이. 좁은 화면에서는 글자가 조금 작아지고, 그래도 넘치면 말줄임한다. */
-  /* 제한시간 10초 미만 카운트다운: 제목(25px)의 3배, 옅은 주황 반투명, 7세그먼트 느낌 고정폭 굵은 글씨 */
+  /* 제한시간 10초 미만 카운트다운: 제목(25px)의 3배, 옅은 노랑 반투명, 7세그먼트 느낌 고정폭 굵은 글씨 */
   #countdown { position:absolute; left:10px; bottom:0; font-size:75px; line-height:1;
                font-family:"Courier New", monospace; font-weight:900; letter-spacing:-4px;
-               color:rgba(255,176,102,.67); text-shadow:0 0 3px rgba(255,140,60,.75);
+               color:rgba(255,241,160,.8); text-shadow:0 0 3px rgba(214,164,32,.8);
                pointer-events:none; display:none; z-index:2; }
   #bannerTitle { height:20px; line-height:20px; font-size:clamp(15px,4.8vw,18px); font-weight:800;
                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1569,7 +1569,7 @@ function checkHurryVoice() {
     G.hurryVoiceSpoken = false;
   }
   // [상세주석] 음성알림이 꺼져 있거나 이번 차례에 이미 냈으면 내지 않는다(효과음 설정과는 별개)
-  if (!G.voiceAlert || G.hurryVoiceSpoken) return;
+  if (!G.voiceAlert || G.hurryVoiceSpoken || G.timeLimitSec === 10) return;
   // [상세주석] 시작 전·멈춤·종료·상대 대기 중에는 내지 않는다
   if (!G.started || G.paused || G.gameOver || G.waitingOpponent) return;
   // [상세주석] 제한시간이 없거나 마감 시각이 없으면 내지 않는다
@@ -3118,7 +3118,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.30", "Version 3.1.30") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.31", "Version 3.1.31") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

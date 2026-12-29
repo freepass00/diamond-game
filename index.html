@@ -1385,7 +1385,11 @@ function togglePause() {
   // [상세주석] 시작 버튼을 누르기 전 이미 시작된 게임인지 기억한다(일시정지 후 재개와 구분)
   const wasStarted = G.started;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.paused) resumeGame();
+  if (G.paused) {
+    resumeGame();
+    // 멈춤 후 다시 시작할 때는 음성으로 알린다(처음 시작은 시작 음성이 따로 있다)
+    if (wasStarted) speakVoiceAlert("다시 시작합니다", "Resuming");
+  }
   else {
     pauseGame();
     // 멈춤으로 바꿀 때는 항상 음성으로 알린다
@@ -3283,7 +3287,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.49", "Version 3.1.49") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.50", "Version 3.1.50") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

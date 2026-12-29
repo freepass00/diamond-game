@@ -2861,7 +2861,7 @@ function showMode() {
     + cardHtml("👥", tr("2인 대전 · 노란색 집 바꾸기", "2 Players · Yellow Home Swap"),
         tr("🟡 위아래 노란 진영 교환 · 말 17개 · 한 휴대폰", "🟡 Swap yellow camps · 17 pieces · one phone"),
         cur === 7, "pickMode(false,true,17)")
-    + cardHtml("👥", tr("3인 대전 · 같은 색 반대편", "3 Players · Same Colour Across"),
+    + cardHtml("<span style=\"font-size:15px\">👤👤👤</span>", tr("3인 대전 · 같은 색 반대편", "3 Players · Same Colour Across"),
         tr("🔴 빨강 · 🔵 파랑 · 🟡 노랑 · 말 15개 · 한 휴대폰",
            "🔴 Red · 🔵 Blue · 🟡 Yellow · 15 pieces · one phone"),
         cur === 8, "pickMode(false,false,15,true)"));
@@ -3081,7 +3081,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.18", "Version 3.1.18") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.19", "Version 3.1.19") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

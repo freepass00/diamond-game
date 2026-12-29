@@ -39,7 +39,11 @@
     height:100dvh; overflow:hidden;
     user-select:none; -webkit-user-select:none;
   }
-  header { text-align:center; flex:none; }
+  header { text-align:center; flex:none; position:relative; }
+  /* 제목 오른쪽 언어 토글: 눈에 잘 안 띄게 약한 색상, 손가락으로 누를 최소 크기 */
+  #langBtn { position:absolute; right:0; top:0; width:52px; height:40px; font-size:13px;
+             color:#d4c6af; background:#fcf8ee; border:1px solid #f3ecde;
+             border-radius:10px; box-shadow:none; padding:0; }
   .titlebox { flex:1; text-align:center; min-width:0; }
   #title { font-size:25px; font-weight:800; color:#5c3312; white-space:nowrap;
            text-shadow:1px 2px 2px rgba(161,110,41,.45); line-height:1.0; }
@@ -53,7 +57,6 @@
   }
   button:active { transform:translateY(1px); }
   .hbtn { width:46px; height:36px; font-size:15px; flex:none; }
-  #langBtn { width:52px; font-size:12px; }
   /* 표시 칸 정리: 큰 차례 안내는 별도 한 줄, 작은 정보는 3행x2열 고정 그리드.
      상태(시작 전/대기/진행/종료)가 바뀌어도 칸 자리와 전체 높이가 같아 보드가 밀리거나 가려지지 않는다.
      배너는 보드 위 흐름 안에 있어(겹치지 않음) 보드 영역이 남은 높이에 맞춰 줄어든다. */
@@ -140,6 +143,8 @@
 <header>
   <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="title">다이아몬드 게임</div>
+  <!-- 제목 오른쪽 한/영 토글 버튼 -->
+  <button id="langBtn">Eng</button>
   <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="subtitle">Chinese Checkers</div>
 </header>
@@ -2750,6 +2755,7 @@ function updateBanner() {
 function updateUI() {
   $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
   $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
+  $("langBtn").textContent = G.english ? "한글" : "Eng";
   $("pauseBtn").textContent = G.paused ? tr("▶  시작", "▶  Start") : tr("❚❚  멈춤", "❚❚  Pause");
   $("settingsBtn").textContent = tr("⚙  설정", "⚙  Settings");
   $("rotateBtn").textContent = tr("🔄  판 돌리기", "🔄  Rotate");
@@ -3075,7 +3081,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.16", "Version 3.1.16") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.17", "Version 3.1.17") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3288,6 +3294,12 @@ $("screenBtn").addEventListener("click", () => {
   updateUI();
 });
 $("helpBtn").addEventListener("click", showHelp);
+// [상세주석] 제목 오른쪽 버튼을 누르면 한/영을 서로 바꾸고 저장한다
+$("langBtn").addEventListener("click", () => {
+  G.english = !G.english;
+  localStorage.setItem("english", G.english ? "1" : "0");
+  updateUI();
+});
 
 newGame();
 resize();

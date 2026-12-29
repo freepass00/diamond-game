@@ -2874,7 +2874,39 @@ canvas.addEventListener("touchend", e => {
   touchStart = null;
   e.preventDefault();
 }, {passive: false});
+// [상세주석] PC에서는 마우스 스크롤로 커서 위치를 중심으로 확대/축소한다
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const g = boardGeom();
+  const oldZoom = zoom;
+  // [상세주석] 스크롤 방향에 따라 1~3.5배 사이에서 확대/축소한다
+  zoom = Math.min(3.5, Math.max(1, zoom * Math.exp(-e.deltaY * 0.0015)));
+  if (zoom <= 1.01) { zoom = 1; panX = 0; panY = 0; }
+  else {
+    // [상세주석] 커서 아래 지점이 그대로 있도록 화면 위치를 맞춘다
+    panX = mx - g.cx - (mx - g.cx - panX) * zoom / oldZoom;
+    panY = my - g.cy - (my - g.cy - panY) * zoom / oldZoom;
+  }
+  draw();
+}, {passive: false});
+// [상세주석] PC에서 확대한 뒤에는 마우스로 끌어서 화면을 이동할 수 있다
+let mouseDrag = null, mouseDragged = false;
+canvas.addEventListener("mousedown", e => {
+  mouseDrag = {x: e.clientX, y: e.clientY, panX, panY};
+  mouseDragged = false;
+});
+window.addEventListener("mousemove", e => {
+  if (!mouseDrag || zoom <= 1.01) return;
+  const dx = e.clientX - mouseDrag.x, dy = e.clientY - mouseDrag.y;
+  if (Math.hypot(dx, dy) > 6) mouseDragged = true;
+  if (mouseDragged) { panX = mouseDrag.panX + dx; panY = mouseDrag.panY + dy; draw(); }
+});
+window.addEventListener("mouseup", () => { mouseDrag = null; });
 canvas.addEventListener("click", e => {
+  // [상세주석] 끌어서 이동한 뒤 손을 떼면 말 선택으로 처리하지 않는다
+  if (mouseDragged) { mouseDragged = false; return; }
   const rect = canvas.getBoundingClientRect();
   tapAt(e.clientX - rect.left, e.clientY - rect.top);
 });
@@ -3619,7 +3651,7 @@ function showHelp() {
     ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다."],
-    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
+    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
   ];
   const en = [
     ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win."],
@@ -3627,7 +3659,7 @@ function showHelp() {
     ["Start and time limit", "Press ▶ Start to begin the game.\nPaused time is excluded from the elapsed time.\nWith the time limit Off, a turn never passes on timeout. Idling over a minute warns with voice and a big counter, then pauses."],
     ["Online play", "Share or enter a room code to join. When you join, you are told your assigned colour.\nThe time limit, hints and first player follow the host; guests cannot change them.\nThe opponent version shows beside the room code; a mismatch is announced. Both sides must use the same version."],
     ["Undo", "Each player may undo up to 5 times per game.\nOnline, request before your opponent moves; it happens only if they approve."],
-    ["Screen controls", "Pinch to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board."]
+    ["Screen controls", "Pinch to zoom and drag to pan. On PC, use the mouse wheel to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board."]
   ];
   // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
   const colors = [["#d63031", "#fdecec"], ["#2563c8", "#e9f2fd"], ["#148c5a", "#e8f8f0"],
@@ -3643,7 +3675,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.58";
+const GAME_VERSION = "3.1.59";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

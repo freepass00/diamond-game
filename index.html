@@ -1459,7 +1459,8 @@ function resumeGame() {
 // [상세주석] 차례 제한시간 타이머를 다시 건다
 function refreshTurnTimer() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.paused || G.timeLimitSec <= 0 || G.gameOver || (G.vsAi && G.turn === G.aiColor)) {
+  if (G.paused || G.timeLimitSec <= 0 || G.gameOver || (G.vsAi && G.turn === G.aiColor)
+      || (G.online && (G.waitingOpponent || G.turn !== G.myColor))) {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!G.paused) G.turnDeadlineAt = 0;
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
@@ -1827,7 +1828,9 @@ function stopOnline() {
 }
 // [상세주석] 브라우저 탭이 새로고침돼도 온라인 방으로 돌아올 수 있게 방 정보를 저장한다
 function saveOnlineSession() {
-  if (!G.online || G.gameOver) return;
+  // [상세주석] 게임이 끝났으면 저장된 방 정보를 지운다(끝난 게임이 되살아나 혼자 진행되는 일 방지)
+  if (G.gameOver) { try { localStorage.removeItem("onlineSession"); } catch (e) {} return; }
+  if (!G.online) return;
   try {
     localStorage.setItem("onlineSession", JSON.stringify({
       ts: Date.now(), roomCode: G.roomCode, isHost: G.isHost, myId: G.myId,
@@ -1902,6 +1905,15 @@ function sendSync(type) {
 setInterval(() => {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.isHost && G.started && !G.waitingOpponent && !G.gameOver) sendSync("SYNC");
+  // [상세주석] 참가자도 5초마다 생존 신호를 보내 방장이 상대 없음를 알 수 있게 한다
+  if (G.online && !G.isHost && G.mqtt) G.mqtt.publish(G.myId + "~PING");
+  // [상세주석] 상대 신호가 30초 넘게 없으면 혼자 진행되지 않게 멈춤으로 바꾼다
+  if (G.online && G.started && !G.waitingOpponent && !G.gameOver && !G.paused
+      && G.lastOnlineMsgAt && Date.now() - G.lastOnlineMsgAt > 30000) {
+    pauseGame();
+    toast(tr("상대 연결이 끊겨 멈춤으로 바꿨어요", "Opponent disconnected — paused"));
+    speakVoiceAlert("상대 연결이 끊겨 멈춤으로 바꿨어요", "Opponent disconnected. Paused");
+  }
 }, 5000);
 // [상세주석] 'q,r' 문자열을 좌표로 바꾼다
 function parsePt(s) {
@@ -1928,6 +1940,9 @@ function onOnlineMessage(msg) {
   const f = msg.split("~");
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length < 2 || f[0] === G.myId) return;
+  // [상세주석] 상대 메시지를 받은 시각을 기록한다(생존 확인용)
+  G.lastOnlineMsgAt = Date.now();
+  if (f[1] === "PING") return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "HELLO") {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -3691,7 +3706,7 @@ function showHelp() {
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
     ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다."],
-    ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다. 요청은 상대에게 닿을 때까지 다시 보내며, 상대가 이미 둔 뒤에는 무를 수 없습니다."],
+    ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다. 요청은 상대에게 닿을 때까지 다시 보내며, 상대가 이미 둔 뒤에는 무를 수 없습니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
   ];
   const en = [
@@ -3716,7 +3731,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.67";
+const GAME_VERSION = "3.1.68";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

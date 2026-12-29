@@ -2973,7 +2973,7 @@ function updateBanner() {
       // [상세주석] 그 색상의 이름(내 색상이면 설정에 등록한 내 이름), 길면 앞 2글자만 표시한다
       const n = c === G.myColor ? G.playerName : G.playerNames[c];
       return " " + colorIcon(c) + (shortDisplayName(n) || "…");
-    }).join("") + (G.peerVersion ? " · " + tr("상대 v", "Opp v") + G.peerVersion : "");
+    }).join("") + (G.peerVersion ? " · v" + G.peerVersion.split(".").pop() : "");
   } else {
     // [상세주석] 오프라인도 같은 자리에 [방번호 —]로 표시해 칸 위치가 흔들리지 않게 한다
     roomCell.textContent = tr("[오프라인]", "[Offline]");
@@ -3613,7 +3613,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.55";
+const GAME_VERSION = "3.1.56";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

@@ -2918,6 +2918,9 @@ function updateUI() {
   $("pauseBtn").textContent = G.paused ? tr("▶  시작", "▶  Start") : tr("❚❚  멈춤", "❚❚  Pause");
   $("settingsBtn").textContent = tr("⚙  설정", "⚙  Settings");
   $("rotateBtn").textContent = tr("🔄  판 돌리기", "🔄  Rotate");
+  const canRotate = !G.started || G.paused || G.gameOver;
+  $("rotateBtn").disabled = !canRotate;
+  $("rotateBtn").style.opacity = canRotate ? "1" : "0.45";
   $("modeBtn").textContent = tr("🎮  대전 방식", "🎮  Match Type");
   $("newBtn").textContent = tr("✨  새 게임", "✨  New Game");
   $("undoBtn").textContent = tr("↩️  무르기", "↩️  Undo");
@@ -3280,7 +3283,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.47", "Version 3.1.47") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.48", "Version 3.1.48") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3472,7 +3475,7 @@ function showHelp() {
     ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n양쪽 모두 같은 버전을 써야 합니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다."],
-    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기 버튼을 누르면 판이 돌아갑니다.\n진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 깃발을 건드려도 판이 돌지 않습니다."]
+    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
   ];
   const en = [
     ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win."],
@@ -3480,7 +3483,7 @@ function showHelp() {
     ["Start and time limit", "Press ▶ Start to begin the game.\nPaused time is excluded from the elapsed time.\nWith the time limit Off, a turn never passes on timeout. Idling over a minute warns with voice and a big counter, then pauses."],
     ["Online play", "Share or enter a room code to join.\nThe time limit, hints and first player follow the host; guests cannot change them.\nBoth sides must use the same version."],
     ["Undo", "Each player may undo up to 5 times per game.\nOnline, request before your opponent moves; it happens only if they approve."],
-    ["Screen controls", "Pinch to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nTap Rotate to turn the board. Camp flags turn it only while paused."]
+    ["Screen controls", "Pinch to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board."]
   ];
   // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
   const colors = [["#d63031", "#fdecec"], ["#2563c8", "#e9f2fd"], ["#148c5a", "#e8f8f0"],
@@ -3499,7 +3502,8 @@ function showHelp() {
 $("settingsBtn").addEventListener("click", showSettings);
 $("pauseBtn").addEventListener("click", togglePause);
 $("rotateBtn").addEventListener("click", () => {
-  animateRotationTo(G.manualRotDeg + 60, true);
+  // 대전 진행 중에는 판 돌리기를 막는다(멈춤·종료 후 가능)
+  if (!G.started || G.paused || G.gameOver) animateRotationTo(G.manualRotDeg + 60, true);
 });
 $("modeBtn").addEventListener("click", showMode);
 $("newBtn").addEventListener("click", confirmNewGame);

@@ -835,6 +835,13 @@ function undo() {
       return;
     }
     sendSync("UNDO_REQ");
+    // [상세주석] 요청이 중간에 사라질 수 있어 답이 올 때까지 2초마다 다시 보낸다(최대 30초)
+    clearInterval(G.undoReqTimer);
+    let undoReqTries = 0;
+    G.undoReqTimer = setInterval(() => {
+      if (++undoReqTries > 15 || !G.online) { clearInterval(G.undoReqTimer); return; }
+      sendSync("UNDO_REQ");
+    }, 2000);
     toast(tr("상대에게 무르기 승인을 요청했어요", "Undo approval requested"));
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
@@ -851,9 +858,9 @@ function undo() {
   if (G.online && !G.applyingRemote) sendSync("STATE");
 }
 // [상세주석] 상대 무르기 요청을 승인한다는 신호를 보낸다
-function approveUndo() { closeSheet(); sendSync("UNDO_OK"); }
+function approveUndo() { G.undoReqShown = false; closeSheet(); sendSync("UNDO_OK"); }
 // [상세주석] 상대 무르기 요청을 거절한다는 신호를 보낸다
-function declineUndo() { closeSheet(); sendSync("UNDO_NO"); }
+function declineUndo() { G.undoReqShown = false; closeSheet(); sendSync("UNDO_NO"); }
 // [상세주석] 보드 칸을 눌렀을 때 선택/이동/힌트 표시를 처리한다
 function onTap(p) {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -1963,6 +1970,12 @@ function onOnlineMessage(msg) {
   }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_REQ") {
+    // [상세주석] 내가 이미 둔 뒤 늦게 도착한 요청은 무를 수 없으므로 바로 거절한다
+    if (G.lastMover === G.myColor || G.turn !== G.myColor) { sendSync("UNDO_NO"); return; }
+    // [상세주석] 재전송된 같은 요청으로 창이 겹쳐 뜨지 않게 한다
+    if (G.undoReqShown) return;
+    G.undoReqShown = true;
+    speakVoiceAlert("상대가 무르기를 요청했어요", "Your opponent requested an undo");
     openSheet("<h2>" + tr("무르기 요청", "Undo Request") + "</h2>"
       + '<div class="note">' + tr("상대가 방금 둔 수를 무르려고 해요. 승인할까요?",
           "Your opponent wants to undo their last move. Approve?") + "</div>"
@@ -1974,6 +1987,7 @@ function onOnlineMessage(msg) {
   }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_OK") {
+    clearInterval(G.undoReqTimer);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.history.length && (G.undoCounts || [0,0,0,0])[G.myColor] < 5) {
       G.undoCounts[G.myColor]++;
@@ -1986,6 +2000,7 @@ function onOnlineMessage(msg) {
   }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_NO") {
+    clearInterval(G.undoReqTimer);
     toast(tr("상대가 무르기를 거절했어요", "Your opponent declined the undo"));
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
@@ -2122,8 +2137,11 @@ function onOnlineMessage(msg) {
   }
   // [상세주석] 방장이 시작 버튼을 눌러 이 화면이 원격으로 처음 시작·재개되면 참가자도 시작 음성을 한 번 듣는다
   // [상세주석] (예전에는 시작 버튼을 누른 기기에서만 나와 참가자 화면에서는 시작 음성이 없었다)
-  if (G.started && !G.paused && (!prevStarted || prevPaused))
+  if (G.started && !G.paused && !prevStarted)
     speakGameStartVoiceOnce();
+  // [상세주석] 상대가 멈춤에서 다시 시작하면 이쪽에서도 음성으로 알린다
+  else if (G.started && !G.paused && prevStarted && prevPaused)
+    speakVoiceAlert("다시 시작합니다", "Resuming");
   // [상세주석] 상대의 새 이동이 5칸 이상 점프면 참가자 화면에서도 음성으로 칭찬한다(음성알림 켜졌을 때만)
   // [상세주석] 이동 메시지를 놓쳐 주기 동기화(SYNC)로 따라잡은 경우도 칭찬하되, 같은 상태 재전송은 이동 횟수가 안 늘어 중복되지 않는다
   if ((f[1] === "STATE" || f[1] === "SYNC") && G.moveCount > prevMoveCount
@@ -3663,7 +3681,7 @@ function showHelp() {
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
     ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다."],
-    ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다."],
+    ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다. 요청은 상대에게 닿을 때까지 다시 보내며, 상대가 이미 둔 뒤에는 무를 수 없습니다."],
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
   ];
   const en = [
@@ -3688,7 +3706,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.65";
+const GAME_VERSION = "3.1.66";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

@@ -2803,7 +2803,13 @@ function openSheet(html) {
   // [상세주석] 창이 이미 열려 있는 상태에서 다시 그릴 때(설정 항목을 눌렀을 때)는
   // [상세주석] 스크롤 위치를 유지해 보던 자리에서 이어서 볼 수 있게 한다
   const keepScroll = $("overlay").classList.contains("open") ? $("sheet").scrollTop : 0;
+  // [상세주석] 모든 창 오른쪽 위에 닫기(✕)를 둔다(이미 있는 창은 그대로)
+  if (!html.includes("sheet-x"))
+    html = '<button class="sheet-x" onclick="closeSheet()">✕</button>' + html;
   $("sheet").innerHTML = html;
+  // [상세주석] 맨 아래 버튼 줄은 스크롤 위치와 상관없이 아래에 붙어 보이게 한다
+  const btnRows = $("sheet").querySelectorAll(".dlgbtns");
+  if (btnRows.length) btnRows[btnRows.length - 1].classList.add("sticky-ok");
   $("overlay").classList.add("open");
   $("sheet").scrollTop = keepScroll;
 }
@@ -3091,7 +3097,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.23", "Version 3.1.23") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.24", "Version 3.1.24") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

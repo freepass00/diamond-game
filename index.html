@@ -3081,7 +3081,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.21", "Version 3.1.21") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.22", "Version 3.1.22") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3228,6 +3228,12 @@ history.pushState({ diamond: true }, "");
 window.addEventListener("pointerdown", () => {
   history.pushState({ diamond: true }, "");
 }, { once: true });
+// [상세주석] 브라우저마다 사용자 동작으로 인정하는 사건이 달라, 누름이 끝나는
+// [상세주석] 순간(클릭·터치 종료·키 입력)에도 막이 기록을 한 번 더 쌓는다.
+["click", "touchend", "keydown"].forEach(ev =>
+  window.addEventListener(ev, () => {
+    history.pushState({ diamond: true }, "");
+  }, { once: true }));
 window.addEventListener("popstate", () => {
   // [상세주석] 종료를 확정해 나가는 중이면 막이 기록을 지나 이전 페이지로 계속 간다
   if (exitingGame) { history.back(); return; }
@@ -3250,8 +3256,9 @@ function confirmExit() {
   history.back();
 }
 window.addEventListener("beforeunload", e => {
-  // [상세주석] 종료를 확정한 뒤에는 브라우저 확인을 또 띄우지 않는다
-  if (!exitingGame && G.started && !G.gameOver) {
+  // [상세주석] 종료를 확정한 뒤에는 브라우저 확인을 또 띄우지 않는다.
+  // [상세주석] 게임 시작 여부와 상관없이, 페이지를 떠나려 하면 한 번 더 묻는다.
+  if (!exitingGame) {
     e.preventDefault();
     e.returnValue = "";
   }

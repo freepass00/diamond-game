@@ -795,7 +795,12 @@ function decode(code) {
     }
   }
   G.gameOver = false; G.aiThinking = false;
-  G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
+  // [상세주석] 주기 동기화(SYNC)로 같은 상태가 다시 와도 선택한 말과 갈 수 있는 곳 표시를 유지한다
+  if (G.selected && G.pieces.get(key(G.selected)) === G.turn
+      && (!G.online || G.turn === G.myColor)) {
+    G.legal = legalDestinations(G.turn, G.selected);
+  } else { G.selected = null; G.legal = new Set(); }
+  G.timerTurnKey = "";
   refreshTurnTimer();
 }
 // [상세주석] 오른쪽 칸(도착·승률·무르기) 공통 HTML: 라벨 열과 빨강·파랑·노랑 열을 고정 격자로 만든다
@@ -933,6 +938,8 @@ function playMoveSound(jump) {
   try {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // [상세주석] 참가자 화면은 상대 이동이 원격으로 와서 오디오가 멈춘 상태일 수 있어 재생 전에 깨운다
+    if (audioCtx.state === "suspended") audioCtx.resume();
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     o.type = "sine";
@@ -1028,7 +1035,7 @@ function doMove(from, to) {
   G.moveCount++;
   G.lastFrom = from; G.lastTo = to; G.lastMover = color;
   // [상세주석] 5칸 이상 점프면 음성으로 칭찬한다(내 말·오프라인 상대 말·온라인 내 이동 공통, 음성알림 켜졌을 때만)
-  speakGreatJumpVoice(from, to);
+  speakGreatJumpVoice(path);
   startAnim(color, path);
   G.selected = null; G.legal = new Set();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -1323,7 +1330,7 @@ function aiMove() {
   // [상세주석] AI 이동 경로를 구한다(색상 인자를 함께 넘겨야 경로 계산이 된다)
   const aiPath = legalPath(G.aiColor, bestFrom, bestTo);
   // [상세주석] AI가 5칸 이상 점프해도 음성으로 칭찬한다(음성알림 켜졌을 때만)
-  speakGreatJumpVoice(bestFrom, bestTo);
+  speakGreatJumpVoice(aiPath);
   G.pieces.delete(key(bestFrom));
   G.pieces.set(key(bestTo), G.aiColor);
   // [상세주석] AI가 실제로 둔 순간에 이동 횟수를 1 늘린다(승리한 마지막 수도 포함)
@@ -1461,6 +1468,11 @@ function isMyTurn() {
 // [상세주석] 방장은 시작 버튼을 눌러 음성이 풀리지만, 참가자는 시작·입장·상대 점프·승리·서둘러요가 모두 원격 메시지나 타이머에서 와서
 // [상세주석] 이 해제가 없으면 브라우저가 그 음성들을 조용히 막거나 멈춘 대기열에 쌓아 참가자 화면에서만 아무 음성도 안 나온다
 function primeVoiceAlert() {
+  // [상세주석] 누르는 순간 효과음 오디오도 함께 깨워 둔다(참가자는 상대 말 소리가 원격으로 오므로)
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
   // [상세주석] 음성알림이 꺼졌거나 이미 풀렸거나 해제 중이면 다시 하지 않는다
   if (!G.voiceAlert || G.voiceUnlocked || G.voicePrimeInFlight) return;
   // [상세주석] 음성 합성을 지원하지 않는 브라우저에서도 게임이 멈추지 않게 감싼다
@@ -1472,11 +1484,11 @@ function primeVoiceAlert() {
     // [상세주석] 잠긴 채 재생되지 못하고 쌓인 옛 음성 대기열은 버린다(뒤늦게 한꺼번에 몰아 재생되는 것 방지)
     if (window.speechSynthesis.pending) window.speechSynthesis.cancel();
     // [상세주석] 들리지 않는 빈 음성으로 잠금만 푼다(실제 안내는 이 뒤에 이어서 재생된다)
-    const utterance = new SpeechSynthesisUtterance("");
+    const utterance = new SpeechSynthesisUtterance(".");
     // [상세주석] 음성 언어를 현재 표시 언어에 맞춘다
     utterance.lang = G.english ? "en-US" : "ko-KR";
     // [상세주석] 잠금 해제용이라 소리 크기는 0으로 둔다
-    utterance.volume = 0;
+    utterance.volume = 0.01; utterance.rate = 2;
     // [상세주석] 해제 시도가 겹치지 않게 표시한다
     G.voicePrimeInFlight = true;
     // [상세주석] 무음 음성이 시작되거나 끝나면 잠금이 풀린 것으로 기록한다
@@ -1524,8 +1536,8 @@ function speakVoiceAlert(koText, enText) {
     // [상세주석] 맞는 목소리가 있을 때만 지정하고, 없으면 브라우저 기본 목소리에 맡긴다
     if (voice) utterance.voice = voice;
     // [상세주석] 조금 더 빠르고 경쾌하게 속도는 1.0, 음높이는 1.05로 맞춘다
-    utterance.rate = 1.0;
-    utterance.pitch = 1.05;
+    utterance.rate = 1.12;
+    utterance.pitch = 1.08;
     // [상세주석] 실제 음성이 재생되기 시작하면 잠금이 풀린 것으로 기록해 무음 해제를 반복하지 않는다
     utterance.onstart = () => { G.voiceUnlocked = true; };
     // [상세주석] 멈춰 있는 음성 합성이 있으면 다시 재생 상태로 돌린 뒤 말한다(멈춘 대기열에 쌓여 안 나오는 것 방지)
@@ -1600,11 +1612,13 @@ function announceJoinedOpponentsVoice() {
   }
 }
 // [상세주석] 한 번에 5칸 이상 떨어진 곳으로 점프하면 음성으로 칭찬한다(내 말·상대 말·AI 모두)
-function speakGreatJumpVoice(from, to) {
-  // [상세주석] 출발지나 도착지가 없으면 내지 않는다
-  if (!from || !to) return;
-  // [상세주석] 출발지에서 도착지까지의 칸 수(육각 거리)가 5칸 이상일 때만 칭찬한다
-  if (hexDist(from, to) >= 5) speakVoiceAlert("멋진 점프예요", "Great jump!");
+function speakGreatJumpVoice(path) {
+  // [상세주석] 경로가 없으면 내지 않는다
+  if (!path || path.length < 2) return;
+  // [상세주석] 점프 구간(두 칸 건너뛰기)이 5번 이상일 때만 칭찬한다(4번 점프는 안 나온다)
+  let jumps = 0;
+  for (let i = 1; i < path.length; i++) if (hexDist(path[i - 1], path[i]) === 2) jumps++;
+  if (jumps >= 5) speakVoiceAlert("멋진 점프예요", "Great jump!");
 }
 // [상세주석] 내 차례 제한시간이 10초 미만으로 남으면 '서둘러요' 음성을 차례마다 한 번만 낸다
 function checkHurryVoice() {
@@ -2098,8 +2112,17 @@ function onOnlineMessage(msg) {
     speakGameStartVoiceOnce();
   // [상세주석] 상대의 새 이동이 5칸 이상 점프면 참가자 화면에서도 음성으로 칭찬한다(음성알림 켜졌을 때만)
   // [상세주석] 이동 메시지를 놓쳐 주기 동기화(SYNC)로 따라잡은 경우도 칭찬하되, 같은 상태 재전송은 이동 횟수가 안 늘어 중복되지 않는다
-  if ((f[1] === "STATE" || f[1] === "SYNC") && G.moveCount > prevMoveCount)
-    speakGreatJumpVoice(G.lastFrom, G.lastTo);
+  if ((f[1] === "STATE" || f[1] === "SYNC") && G.moveCount > prevMoveCount
+      && G.lastFrom && G.lastTo) {
+    // [상세주석] 상대 이동 경로를 되짚어 점프 횟수를 센다
+    const rc = G.pieces.get(key(G.lastTo));
+    if (rc) {
+      G.pieces.delete(key(G.lastTo)); G.pieces.set(key(G.lastFrom), rc);
+      const rpath = legalPath(rc, G.lastFrom, G.lastTo);
+      G.pieces.delete(key(G.lastFrom)); G.pieces.set(key(G.lastTo), rc);
+      speakGreatJumpVoice(rpath);
+    }
+  }
   // [상세주석] 온라인 참가자도 내 차례에 10초 미만 안내를 놓치지 않게 받은 상태를 적용한 직후 바로 검사한다
   checkHurryVoice();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -3529,10 +3552,11 @@ function showGameOver() {
     + G.winnerMessage + "<br>"
     + tr("총 ", "") + G.moveCount + tr("번 이동했어요.", " moves in total.") + "<br>"
     + tr("경과 시간: ", "Elapsed time: ") + elapsedText() + currentOpponentTotalsText()
+    + "<br>" + tr("다시 게임할까요?", "Play again?")
     + '</div><div class="dlgbtns">'
-    + '<button onclick="closeSheet()">' + tr("닫기", "Close") + "</button>"
+    + '<button onclick="closeSheet()">' + tr("그만하기", "Stop") + "</button>"
     + '<button class="primary" onclick="closeSheet();newGame()">'
-    + tr("새 게임", "New Game") + "</button></div>");
+    + tr("다시 게임하기", "Play Again") + "</button></div>");
 }
 // [상세주석] 뒤로가기 종료 확인: 막이 기록을 하나 쌓아 두고 뒤로가기가 그 기록을
 // [상세주석] 소비하면 종료 창을 띄운다. 창을 띄울 때 막이 기록을 곧바로 다시 쌓아야
@@ -3613,7 +3637,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.56";
+const GAME_VERSION = "3.1.57";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

@@ -167,7 +167,16 @@
   body.force-landscape {
     position:fixed; top:0; left:100dvw; width:100dvh; height:100dvw;
     transform:rotate(90deg); transform-origin:top left;
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,42%);
+    grid-template-rows:auto auto auto auto auto; column-gap:10px; padding:6px 10px;
   }
+  body.force-landscape #boardWrap { grid-column:1; grid-row:1 / span 5; }
+  body.force-landscape header { grid-column:2; grid-row:1; }
+  body.force-landscape #banner { grid-column:2; grid-row:2; }
+  body.force-landscape .menurow { grid-column:2; margin-top:6px; }
+  body.force-landscape .menurow button { height:34px; font-size:13px; }
+  body.force-landscape #title { font-size:20px; height:26px; line-height:26px; }
+  body.force-landscape #subtitle { display:none; }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -3821,7 +3830,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.7";
+const GAME_VERSION = "3.2.8";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

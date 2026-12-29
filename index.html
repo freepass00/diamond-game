@@ -61,10 +61,15 @@
      상태(시작 전/대기/진행/종료)가 바뀌어도 칸 자리와 전체 높이가 같아 보드가 밀리거나 가려지지 않는다.
      배너는 보드 위 흐름 안에 있어(겹치지 않음) 보드 영역이 남은 높이에 맞춰 줄어든다. */
   /* 제목과 배너 사이 간격과 배너 안쪽 여백을 바짝 줄인다 */
-  #banner { margin-top:2px; border-radius:18px; padding:2px 5px 3px; text-align:center; flex:none;
+  #banner { position:relative; margin-top:2px; border-radius:18px; padding:2px 5px 3px; text-align:center; flex:none;
             color:#fff; border:1px solid rgba(255,255,255,.45);
             box-shadow:0 2px 5px rgba(0,0,0,.18); }
   /* 큰 글씨 차례 안내: 항상 한 줄 고정 높이. 좁은 화면에서는 글자가 조금 작아지고, 그래도 넘치면 말줄임한다. */
+  /* 제한시간 10초 미만 카운트다운: 제목(25px)의 3배, 옅은 주황 반투명, 7세그먼트 느낌 고정폭 굵은 글씨 */
+  #countdown { position:absolute; left:10px; bottom:0; font-size:75px; line-height:1;
+               font-family:"Courier New", monospace; font-weight:900; letter-spacing:-4px;
+               color:rgba(255,176,102,.67); text-shadow:0 0 3px rgba(255,140,60,.75);
+               pointer-events:none; display:none; z-index:2; }
   #bannerTitle { height:20px; line-height:20px; font-size:clamp(15px,4.8vw,18px); font-weight:800;
                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 작은 정보 그리드: 1행 모드/도착, 2행 [제한]·이동·경과/승률, 3행 [방번호]·색별 이름/무르기.
@@ -159,6 +164,7 @@
   <!-- 큰 글씨 차례 안내(별도 한 줄) -->
   <div id="bannerTitle"></div>
   <!-- 작은 정보 고정 그리드(3행x2열): 1행 모드/도착, 2행 [제한]·이동·경과/승률, 3행 [방번호]·색별 이름/무르기 -->
+  <div id="countdown"></div>
   <div id="bannerGrid">
     <div class="bannerCell" id="cellMode"></div>
     <div class="bannerCell progress" id="cellArrived"></div>
@@ -1579,7 +1585,20 @@ function checkHurryVoice() {
   // [상세주석] 공용 음성 함수로 '서둘러요'를 읽어준다(음성알림 켜졌을 때만)
   speakVoiceAlert("서둘러요", "Hurry up");
 }
+function updateCountdown() {
+  const el = $("countdown");
+  const remain = (G.started && !G.paused && !G.gameOver && !G.waitingOpponent
+                  && G.timeLimitSec > 0 && G.turnDeadlineAt)
+    ? G.turnDeadlineAt - Date.now() : -1;
+  if (remain >= 0 && remain < 10000) {
+    el.textContent = String(Math.floor(remain / 1000));
+    el.style.display = "block";
+  } else {
+    el.style.display = "none";
+  }
+}
 setInterval(() => {
+  updateCountdown();
   // [상세주석] 멈춤·종료 중에는 표시를 다시 그리지 않는다
   if (G.paused || G.gameOver) return;
   // [상세주석] 제한시간이 있을 때만 차례 타이머와 시간 초과를 검사한다
@@ -3099,7 +3118,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.29", "Version 3.1.29") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.30", "Version 3.1.30") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

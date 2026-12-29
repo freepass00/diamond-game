@@ -3663,16 +3663,24 @@ function setOrientation(v) {
 }
 // [상세주석] `applyOrientation` 관련 값/처리(apply Orientation)
 function applyOrientation() {
-  // [상세주석] 오류가 날 수 있는 코드를 감싸 보호한다.
+  // [상세주석] 웹에서는 전체화면일 때만 방향 고정이 된다. 고정 선택 시 전체화면으로 들어가 잠근다
   try {
-    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (G.orientationMode === 1 && screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock("portrait").catch(() => {});
-    } else if (G.orientationMode === 2 && screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock("landscape").catch(() => {});
-    } else if (screen.orientation && screen.orientation.unlock) {
-      screen.orientation.unlock();
+    if (G.orientationMode === 0) {
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      return;
     }
+    const lockType = G.orientationMode === 1 ? "portrait" : "landscape";
+    const doLock = () => {
+      if (screen.orientation && screen.orientation.lock)
+        screen.orientation.lock(lockType).catch(() => {
+          toast(tr("이 브라우저에서는 방향 고정이 안 돼요. 핸드폰 자동 회전을 켜주세요",
+                   "Orientation lock is not available in this browser"));
+        });
+    };
+    if (document.fullscreenElement) doLock();
+    else if (document.documentElement.requestFullscreen)
+      document.documentElement.requestFullscreen().then(doLock).catch(doLock);
+    else doLock();
   } catch (e) {}
 }
 // [상세주석] `setAiLevel` 관련 값/처리(set Ai Level)
@@ -3800,7 +3808,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.5";
+const GAME_VERSION = "3.2.6";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

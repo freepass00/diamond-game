@@ -2416,9 +2416,12 @@ function drawPawn(x, y, rad, color) {
   ctx.beginPath();
   ctx.ellipse(x, y - rad * 0.18, rad, rad * 0.45, 0, 0, Math.PI * 2);
   ctx.fillStyle = base; ctx.fill();
+  // [상세주석] 빨간 말은 몸통만 1단계 짙게 해 판 색과 구분한다(바닥 색은 그대로)
+  const bodyLight = color === RED ? "#f2745c" : light;
+  const bodyBase = color === RED ? "#c93224" : base;
   const grad = ctx.createLinearGradient(x - rad, y, x + rad, y);
-  grad.addColorStop(0, light);
-  grad.addColorStop(0.45, base);
+  grad.addColorStop(0, bodyLight);
+  grad.addColorStop(0.45, bodyBase);
   grad.addColorStop(1, dark);
   ctx.beginPath();
   ctx.moveTo(x - rad * 0.78, y - rad * 0.15);
@@ -2429,7 +2432,7 @@ function drawPawn(x, y, rad, color) {
   ctx.fillStyle = grad; ctx.fill();
   ctx.beginPath();
   ctx.ellipse(x, y - h, rad * 0.34, rad * 0.30, 0, 0, Math.PI * 2);
-  ctx.fillStyle = light; ctx.fill();
+  ctx.fillStyle = bodyLight; ctx.fill();
   ctx.beginPath();
   ctx.ellipse(x, y - h - rad * 0.05, rad * 0.16, rad * 0.14, 0, 0, Math.PI * 2);
   ctx.fillStyle = dark; ctx.fill();
@@ -3675,7 +3678,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.60";
+const GAME_VERSION = "3.1.61";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

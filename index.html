@@ -163,6 +163,11 @@
     #title { font-size:20px; height:26px; line-height:26px; }
     #subtitle { display:none; }
   }
+  /* 가로 고정인데 화면이 세로면 화면 자체를 90도 돌려 가로로 보여준다 */
+  body.force-landscape {
+    position:fixed; top:0; left:100dvw; width:100dvh; height:100dvw;
+    transform:rotate(90deg); transform-origin:top left;
+  }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -3662,7 +3667,15 @@ function setOrientation(v) {
   showSettings();
 }
 // [상세주석] `applyOrientation` 관련 값/처리(apply Orientation)
+// [상세주석] 가로 고정 선택 시 세로 화면이면 화면을 돌려 가로로 보여준다(브라우저 잠금이 안 될 때 대비)
+function updateForceLandscape() {
+  const portrait = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle("force-landscape", G.orientationMode === 2 && portrait);
+  resize();
+}
+window.addEventListener("resize", updateForceLandscape);
 function applyOrientation() {
+  updateForceLandscape();
   // [상세주석] 웹에서는 전체화면일 때만 방향 고정이 된다. 고정 선택 시 전체화면으로 들어가 잠근다
   try {
     if (G.orientationMode === 0) {
@@ -3808,7 +3821,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.6";
+const GAME_VERSION = "3.2.7";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;
@@ -3853,6 +3866,7 @@ $("langBtn").addEventListener("click", () => {
 });
 
 if (!restoreOnlineSession()) newGame();
+updateForceLandscape();
 resize();
 applyWakeLock();
 </script>

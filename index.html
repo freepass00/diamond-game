@@ -2648,6 +2648,8 @@ function tapAt(x, y) {
     bx = g.cx + dx * Math.cos(a) - dy * Math.sin(a);
     by = g.cy + dx * Math.sin(a) + dy * Math.cos(a);
   }
+  // 깃발 회전은 멈춤·종료 상태에서만: 대전 중 꼭지점 말을 놓다 건드려도 판이 돌지 않는다
+  if (G.paused || G.gameOver) {
   const badgeAngles = [-90, -30, 30, 90, 150, -150];
   // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (let bi = 0; bi < badgeAngles.length; bi++) {
@@ -2661,6 +2663,7 @@ function tapAt(x, y) {
       // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
       return;
     }
+  }
   }
   let best = null, bestDist = g.spacing * 0.62;
   // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
@@ -3156,7 +3159,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.35", "Version 3.1.35") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.36", "Version 3.1.36") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3356,7 +3359,7 @@ function showHelp() {
     ["Start and time limit", "Press ▶ Start to begin the game.\nPaused time is excluded from the elapsed time.\nWith the time limit Off, a turn never passes on timeout."],
     ["Online play", "Share or enter a room code to join.\nThe time limit, hints and first player follow the host; guests cannot change them.\nBoth sides must use the same version."],
     ["Undo", "Each player may undo up to 5 times per game.\nOnline, request before your opponent moves; it happens only if they approve."],
-    ["Screen controls", "Pinch to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nTap Rotate or a camp badge to turn the board."]
+    ["Screen controls", "Pinch to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nTap Rotate to turn the board. Camp flags turn it only while paused."]
   ];
   // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
   const colors = [["#d63031", "#fdecec"], ["#2563c8", "#e9f2fd"], ["#148c5a", "#e8f8f0"],

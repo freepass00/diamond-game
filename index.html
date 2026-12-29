@@ -107,6 +107,12 @@
   .sheet { background:#fffaf0; width:100%; max-width:560px; max-height:82vh; overflow:auto;
            border-radius:20px 20px 0 0; padding:18px 16px calc(env(safe-area-inset-bottom) + 18px); }
   .sheet h2 { margin:0 0 12px; font-size:18px; text-align:center; }
+  /* 설정 창: 오른쪽 위 닫기(✕)는 스크롤해도 위에 붙어 있는다 */
+  .sheet-x { position:sticky; top:0; float:right; width:40px; height:40px; margin:-8px -6px 0 0;
+             border:none; background:transparent; font-size:20px; font-weight:800; color:#968264; cursor:pointer; }
+  /* 설정 창: 아래 OK 막대는 스크롤 위치와 상관없이 항상 아래에 붙어 보인다 */
+  .sticky-ok { position:sticky; bottom:0; margin:14px -16px -18px; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);
+               background:#faf3e4; border-top:1px solid #e1d2b4; }
   .card { display:flex; align-items:center; gap:12px; width:100%; text-align:left;
           padding:12px 14px; margin-bottom:10px; border-radius:14px; }
   .card .icon { font-size:26px; width:44px; text-align:center; flex:none; }
@@ -2794,8 +2800,12 @@ document.addEventListener("visibilitychange", () => {
 // ---------- Sheets ----------
 // [상세주석] 아래에서 올라오는 선택 창(시트)을 연다
 function openSheet(html) {
+  // [상세주석] 창이 이미 열려 있는 상태에서 다시 그릴 때(설정 항목을 눌렀을 때)는
+  // [상세주석] 스크롤 위치를 유지해 보던 자리에서 이어서 볼 수 있게 한다
+  const keepScroll = $("overlay").classList.contains("open") ? $("sheet").scrollTop : 0;
   $("sheet").innerHTML = html;
   $("overlay").classList.add("open");
+  $("sheet").scrollTop = keepScroll;
 }
 // [상세주석] 선택 창을 닫는다
 function closeSheet() { $("overlay").classList.remove("open"); }
@@ -2999,7 +3009,7 @@ function joinRoom() {
 // [상세주석] `showSettings` 관련 값/처리(show Settings)
 function showSettings() {
   const limits = [0, 10, 15, 20, 25, 30];
-  openSheet("<h2>" + tr("설정", "Settings") + "</h2>"
+  openSheet('<button class="sheet-x" onclick="closeSheet()">✕</button><h2>' + tr("설정", "Settings") + "</h2>"
     + '<div class="secttl">' + tr("👤 내 이름 (온라인에서만 사용)", "👤 My Name (online only)") + "</div>"
     // [상세주석] 내 이름 입력칸은 최대 5자까지만 입력되며, 위쪽 표시에서는 잘릴 수 있음을 안내한다
     + '<div class="joinrow"><input type="text" id="playerNameInput" maxlength="5" placeholder="'
@@ -3081,8 +3091,8 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.22", "Version 3.1.22") + "<br>magixtech.com - L.Y.W</div>"
-    + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + tr("버전 3.1.23", "Version 3.1.23") + "<br>magixtech.com - L.Y.W</div>"
+    + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
 // [상세주석] `setLanguage` 관련 값/처리(set Language)
@@ -3292,7 +3302,7 @@ function showHelp() {
     '<div class="helpsec" style="background:' + colors[i][1] + ';border-left-color:' + colors[i][0] + '">'
     + '<h3 style="color:' + colors[i][0] + '">' + sec[0] + "</h3><p>" + sec[1] + "</p></div>").join("");
   openSheet("<h2>" + tr("게임 방법", "How to Play") + "</h2>" + html
-    + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
 

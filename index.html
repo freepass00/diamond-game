@@ -1551,16 +1551,10 @@ function speakVoiceAlert(koText, enText) {
     };
     // [상세주석] 참가자 화면은 음성이 멈춘 대기열에 쌓여 안 나올 수 있어, 쌓인 것을 비우고 다시 깨운 뒤 말한다
     const synth = window.speechSynthesis;
-    const wasBusy = synth.speaking || synth.pending;
-    if (wasBusy) synth.cancel();
+    // [상세주석] 안드로이드 크롬은 누른 순간 바로 말해야 음성이 풀리는 기기가 있어
+    // [상세주석] 미루지 않고 그 자리에서 재생한다(갤럭시탭에서 음성이 안 나오던 문제)
     if (synth.resume) synth.resume();
-    // [상세주석] 취소 직후 바로 말하면 크롬이 버릴 수 있어 잠깐 뒤에 재생한다
-    setTimeout(() => {
-      try {
-        if (synth.resume) synth.resume();
-        synth.speak(utterance);
-      } catch (e) {}
-    }, wasBusy ? 80 : 0);
+    synth.speak(utterance);
   } catch (e) {}
 }
 // [상세주석] 새 게임 시작 음성을 한 판에 한 번만 낸다(내가 시작 버튼을 눌렀든, 방장이 시작해 원격으로 시작됐든 방장·참가자 모두)
@@ -3694,7 +3688,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.64";
+const GAME_VERSION = "3.1.65";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

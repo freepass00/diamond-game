@@ -2765,7 +2765,7 @@ function updateBanner() {
     const remainMs = G.paused ? G.pauseRemaining
       : G.turnDeadlineAt ? Math.max(0, G.turnDeadlineAt - Date.now()) : 0;
     // [상세주석] 남은 시간이 있을 때만 제한 초로 표시한다(AI 생각 중 등 타이머가 없으면 제한 -- 유지)
-    if (remainMs > 0) timeText = tr("제한 ", "Limit ") + Math.ceil(remainMs / 1000) + tr("초", "s");
+    if (remainMs > 0) timeText = tr("제한 ", "Limit ") + Math.floor(remainMs / 1000) + tr("초", "s");
   }
   // [상세주석] 3행 2열: 무르기 횟수만 보여준다(제한시간은 2행 왼쪽 칸 제일 앞에 따로 분리했다)
   $("cellUndoTime").innerHTML = undoCellHtml();
@@ -3151,7 +3151,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.32", "Version 3.1.32") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.33", "Version 3.1.33") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

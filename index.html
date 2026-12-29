@@ -1592,9 +1592,11 @@ function checkHurryVoice() {
 }
 function updateCountdown() {
   const el = $("countdown");
-  const remain = (G.started && !G.paused && !G.gameOver && !G.waitingOpponent
-                  && G.timeLimitSec > 0 && G.turnDeadlineAt)
-    ? G.turnDeadlineAt - Date.now() : -1;
+  // 멈춤 중에도 남은 초를 그대로 보여준다
+  const remain = (G.started && !G.gameOver && !G.waitingOpponent && G.timeLimitSec > 0)
+    ? (G.paused ? G.pauseRemaining
+                : G.turnDeadlineAt ? G.turnDeadlineAt - Date.now() : -1)
+    : -1;
   if (remain >= 0 && remain < 10000) {
     el.textContent = String(Math.floor(remain / 1000));
     el.style.display = "block";
@@ -3233,7 +3235,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.44", "Version 3.1.44") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.45", "Version 3.1.45") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

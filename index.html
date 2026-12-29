@@ -1464,9 +1464,9 @@ function speakVoiceAlert(koText, enText) {
       String(v.lang || "").toLowerCase().startsWith(G.english ? "en" : "ko"));
     // [상세주석] 맞는 목소리가 있을 때만 지정하고, 없으면 브라우저 기본 목소리에 맡긴다
     if (voice) utterance.voice = voice;
-    // [상세주석] 목소리가 빠르고 경박하게 들리지 않게 속도는 0.92, 음높이는 1.0으로 차분하되 조금 경쾌하게 맞춘다
-    utterance.rate = 0.92;
-    utterance.pitch = 1.0;
+    // [상세주석] 조금 더 빠르고 경쾌하게 속도는 1.0, 음높이는 1.05로 맞춘다
+    utterance.rate = 1.0;
+    utterance.pitch = 1.05;
     // [상세주석] 실제 음성이 재생되기 시작하면 잠금이 풀린 것으로 기록해 무음 해제를 반복하지 않는다
     utterance.onstart = () => { G.voiceUnlocked = true; };
     // [상세주석] 멈춰 있는 음성 합성이 있으면 다시 재생 상태로 돌린 뒤 말한다(멈춘 대기열에 쌓여 안 나오는 것 방지)
@@ -3081,7 +3081,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.19", "Version 3.1.19") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.20", "Version 3.1.20") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

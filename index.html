@@ -135,7 +135,7 @@
   .chiprow button.sel { background:linear-gradient(#ffe6aa, #f8cd6e); border:2px solid #c48414; }
   .dlgbtns { display:flex; gap:8px; margin-top:14px; }
   .dlgbtns button { flex:1; height:48px; font-size:15px; }
-  .dlgbtns .primary { background:linear-gradient(#ffe6aa, #f8cd6e); border-color:#c48414; }
+  .dlgbtns .primary { background:linear-gradient(#e3ecc9,#cddca9); border-color:#8aa15c; }
   /* [상세주석] 아래 CSS 규칙: input[type=text], input[type=number] 요소의 모양/배치를 정한다. */
   input[type=text], input[type=number] {
     flex:1; height:46px; font-size:17px; padding:0 12px; border:1px solid #c4aa80;
@@ -3283,7 +3283,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.48", "Version 3.1.48") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.49", "Version 3.1.49") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

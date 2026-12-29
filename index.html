@@ -247,7 +247,7 @@ const G = {
   // [상세주석] 설정에 미리 등록해 두는 내 이름(온라인 대전에서만 사용)
   playerName: localStorage.getItem("playerName") || "",
   // [상세주석] 온라인 시작 때 고른 희망 말 색상(0=자동, 그 외 RED/BLUE/YELLOW)
-  preferredColor: 0,
+  preferredColor: 0, localColorChoice: 0, aiColor: BLUE,
   // [상세주석] 이번 온라인 게임의 선공 색상(방장이 방 만들 때 정하고 동기화로 공유)
   firstColor: RED,
   // [상세주석] 방 만들 때 고른 희망 선공(0=자동=빨강 선공, 그 외 RED/BLUE/YELLOW)
@@ -735,6 +735,7 @@ function hasWon(color) {
 
 // ---------- Game flow ----------
 // [상세주석] 말을 초기 배치로 되돌리고 새 게임을 준비한다(바로 시작하지 않음)
+function humanColor() { return G.aiColor === RED ? BLUE : RED; }
 function newGame() {
   G.pieces = new Map();
   // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
@@ -747,7 +748,7 @@ function newGame() {
     for (const p of campHoles(startCamp(YELLOW), false)) G.pieces.set(key(p), YELLOW);
   }
   // [상세주석] 온라인은 방장이 정한 선공 색상부터, 그 외 모드는 빨강부터 둔다
-  G.turn = G.online ? G.firstColor : RED; G.moveCount = 0; G.gameOver = false; G.gameOverShown = false; G.recordSaved = false; G.aiThinking = false; G.undoCounts = [0,0,0,0]; G.winnerColor = 0; G.lastMover = 0;
+  G.turn = G.online ? G.firstColor : G.vsAi ? humanColor() : (G.localColorChoice !== 0 ? G.localColorChoice : RED); G.moveCount = 0; G.gameOver = false; G.gameOverShown = false; G.recordSaved = false; G.aiThinking = false; G.undoCounts = [0,0,0,0]; G.winnerColor = 0; G.lastMover = 0;
   G.selected = null; G.legal = new Set(); G.lastFrom = null; G.lastTo = null;
   G.invalidMark = null; G.history = [];
   G.gameStartedAt = Date.now(); G.timerTurnKey = "";
@@ -835,7 +836,7 @@ function undo() {
   G.undoCounts[undoColor]++;
   decode(G.history.pop());
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.vsAi && G.turn === BLUE && G.history.length) decode(G.history.pop());
+  if (G.vsAi && G.turn === G.aiColor && G.history.length) decode(G.history.pop());
   updateUI();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("STATE");
@@ -849,7 +850,7 @@ function onTap(p) {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused || G.gameOver || G.aiThinking) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.vsAi && G.turn === BLUE) return;
+  if (G.vsAi && G.turn === G.aiColor) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -1054,7 +1055,7 @@ function endTurn() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && !G.applyingRemote) sendSync("STATE");
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.vsAi && G.turn === BLUE && !G.gameOver) {
+  if (G.vsAi && G.turn === G.aiColor && !G.gameOver) {
     G.aiThinking = true; updateUI();
     setTimeout(aiMove, aiDelayMs());
   }
@@ -1212,19 +1213,19 @@ function candidateMoves(color, limit) {
 // [상세주석] AI 탐색에서 현재 국면 가치를 계산한다
 function positionValue() {
   // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
-  return evaluateColor(BLUE) - evaluateColor(RED) * 0.85
-    + ladderBonus(BLUE) - ladderBonus(RED) * 0.7;
+  return evaluateColor(G.aiColor) - evaluateColor(humanColor()) * 0.85
+    + ladderBonus(G.aiColor) - ladderBonus(humanColor()) * 0.7;
 }
 // [상세주석] AI 탐색(앞수 읽기)에서 국면 가치를 계산한다
 function searchValue() {
   let best = -1e18;
   // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
-  for (const mv of candidateMoves(BLUE, 10)) {
+  for (const mv of candidateMoves(G.aiColor, 10)) {
     G.pieces.delete(key(mv.from));
-    G.pieces.set(key(mv.to), BLUE);
-    const v = hasWon(BLUE) ? 100000 : positionValue();
+    G.pieces.set(key(mv.to), G.aiColor);
+    const v = hasWon(G.aiColor) ? 100000 : positionValue();
     G.pieces.delete(key(mv.to));
-    G.pieces.set(key(mv.from), BLUE);
+    G.pieces.set(key(mv.from), G.aiColor);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (v > best) best = v;
   }
@@ -1238,25 +1239,25 @@ function aiMove() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused) { setTimeout(aiMove, 400); return; }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.gameOver || G.turn !== BLUE) { G.aiThinking = false; updateUI(); return; }
+  if (G.gameOver || G.turn !== G.aiColor) { G.aiThinking = false; updateUI(); return; }
   G.history.push(encode());
   let bestFrom = null, bestTo = null, bestScore = -1e18;
   const scored = [];
-  const blues = [...G.pieces.entries()].filter(([, c]) => c === BLUE)
+  const blues = [...G.pieces.entries()].filter(([, c]) => c === G.aiColor)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; })
     .sort(() => Math.random() - 0.5);
   // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const from of blues) {
     // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
-    for (const tk of legalDestinations(BLUE, from)) {
+    for (const tk of legalDestinations(G.aiColor, from)) {
       const [q, r] = tk.split(",").map(Number);
       G.pieces.delete(key(from));
-      G.pieces.set(tk, BLUE);
-      let sc = evaluateColor(BLUE) + ladderBonus(BLUE);
+      G.pieces.set(tk, G.aiColor);
+      let sc = evaluateColor(G.aiColor) + ladderBonus(G.aiColor);
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-      if (hasWon(BLUE)) sc += 100000;
+      if (hasWon(G.aiColor)) sc += 100000;
       G.pieces.delete(tk);
-      G.pieces.set(key(from), BLUE);
+      G.pieces.set(key(from), G.aiColor);
       scored.push({from, to: {q, r}, sc});
     }
   }
@@ -1267,21 +1268,21 @@ function aiMove() {
   for (let idx = 0; idx < searchCount; idx++) {
     const from = scored[idx].from, to = scored[idx].to;
     G.pieces.delete(key(from));
-    G.pieces.set(key(to), BLUE);
+    G.pieces.set(key(to), G.aiColor);
     let sc;
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.aiLevel === 2) {
       sc = positionValue();
       let worst = 1e18;
       // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
-      for (const reply of candidateMoves(RED, 6)) {
+      for (const reply of candidateMoves(humanColor(), 6)) {
         // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (Date.now() > budgetEnd) break;
         G.pieces.delete(key(reply.from));
-        G.pieces.set(key(reply.to), RED);
-        const v = hasWon(RED) ? -100000 : searchValue();
+        G.pieces.set(key(reply.to), humanColor());
+        const v = hasWon(humanColor()) ? -100000 : searchValue();
         G.pieces.delete(key(reply.to));
-        G.pieces.set(key(reply.from), RED);
+        G.pieces.set(key(reply.from), humanColor());
         // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
         if (v < worst) worst = v;
       }
@@ -1289,15 +1290,15 @@ function aiMove() {
       if (worst < 1e17) sc = worst;
       sc += Math.random() * 0.3;
     } else if (G.aiLevel === 1) {
-      sc = evaluateColor(BLUE) + ladderBonus(BLUE)
-        - bestReplyGain(RED) * 0.9 + Math.random() * 0.5;
+      sc = evaluateColor(G.aiColor) + ladderBonus(G.aiColor)
+        - bestReplyGain(humanColor()) * 0.9 + Math.random() * 0.5;
     } else {
-      sc = evaluateColor(BLUE) + Math.random() * 6;
+      sc = evaluateColor(G.aiColor) + Math.random() * 6;
     }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (hasWon(BLUE)) sc += 100000;
+    if (hasWon(G.aiColor)) sc += 100000;
     G.pieces.delete(key(to));
-    G.pieces.set(key(from), BLUE);
+    G.pieces.set(key(from), G.aiColor);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (sc > bestScore) { bestScore = sc; bestFrom = from; bestTo = to; }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -1310,36 +1311,36 @@ function aiMove() {
   if (!bestFrom) {
     toast(tr("AI가 움직일 곳이 없어 차례를 넘겨요", "AI has no move and passes"));
     // [상세주석] 말을 두지 않고 차례만 넘기므로 이동 횟수는 늘리지 않는다
-    G.turn = RED; G.timerTurnKey = "";
+    G.turn = humanColor(); G.timerTurnKey = "";
     refreshTurnTimer(); updateUI();
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   // [상세주석] AI 이동 경로를 구한다(색상 인자를 함께 넘겨야 경로 계산이 된다)
-  const aiPath = legalPath(BLUE, bestFrom, bestTo);
+  const aiPath = legalPath(G.aiColor, bestFrom, bestTo);
   // [상세주석] AI가 5칸 이상 점프해도 음성으로 칭찬한다(음성알림 켜졌을 때만)
   speakGreatJumpVoice(bestFrom, bestTo);
   G.pieces.delete(key(bestFrom));
-  G.pieces.set(key(bestTo), BLUE);
+  G.pieces.set(key(bestTo), G.aiColor);
   // [상세주석] AI가 실제로 둔 순간에 이동 횟수를 1 늘린다(승리한 마지막 수도 포함)
   G.moveCount++;
-  startAnim(BLUE, aiPath);
+  startAnim(G.aiColor, aiPath);
   playMoveSound(hexDist(bestFrom, bestTo) > 1);
   G.lastFrom = bestFrom; G.lastTo = bestTo;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (hasWon(BLUE)) {
+  if (hasWon(G.aiColor)) {
     G.gameOver = true;
-    G.winnerColor = BLUE;
+    G.winnerColor = G.aiColor;
     G.winnerMessage = tr("파란 말(AI)이 이겼어요", "Blue (AI) wins!");
     updateUI();
     // [상세주석] AI가 이겨도 색 이름을 불러 음성으로 축하한다(음성알림 켜졌을 때만)
-    speakWinnerVoice(BLUE);
+    speakWinnerVoice(G.aiColor);
     showGameOver();
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   // [상세주석] 이동 횟수는 위에서 실제로 둔 순간에 이미 늘렸으므로 차례만 넘긴다
-  G.turn = RED; G.timerTurnKey = "";
+  G.turn = humanColor(); G.timerTurnKey = "";
   refreshTurnTimer(); updateUI();
 }
 
@@ -1388,7 +1389,7 @@ function resumeGame() {
 // [상세주석] 차례 제한시간 타이머를 다시 건다
 function refreshTurnTimer() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.paused || G.timeLimitSec <= 0 || G.gameOver || (G.vsAi && G.turn === BLUE)) {
+  if (G.paused || G.timeLimitSec <= 0 || G.gameOver || (G.vsAi && G.turn === G.aiColor)) {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (!G.paused) G.turnDeadlineAt = 0;
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
@@ -1406,7 +1407,7 @@ function isMyTurn() {
   // [상세주석] 온라인이면 상대 대기가 아니고 차례 색상이 내 색상일 때만 내 차례이다
   if (G.online) return !G.waitingOpponent && G.turn === G.myColor;
   // [상세주석] AI 대전이면 파란 AI 차례가 아닐 때가 내 차례이다
-  if (G.vsAi) return G.turn !== BLUE;
+  if (G.vsAi) return G.turn !== G.aiColor;
   // [상세주석] 한 기기로 번갈아 두는 오프라인 대전에서는 지금 차례인 사람이 이 기기에서 둔다
   return true;
 }
@@ -1511,8 +1512,8 @@ function speakWinnerVoice(color) {
     return;
   }
   // [상세주석] 이름이 없거나 오프라인이면 색 이름을 불러 축하한다
-  const koColor = color === RED ? "빨강" : color === BLUE ? "파랑" : "노랑";
-  const enColor = color === RED ? "Red" : color === BLUE ? "Blue" : "Yellow";
+  const koColor = color === RED ? "빨강" : color === G.aiColor ? "파랑" : "노랑";
+  const enColor = color === RED ? "Red" : color === G.aiColor ? "Blue" : "Yellow";
   speakVoiceAlert(koColor + ", 축하해요! 승리했어요!",
                   enColor + ", congratulations! You win!");
 }
@@ -1533,8 +1534,8 @@ function speakOpponentJoinedVoice(color) {
     return;
   }
   // [상세주석] 이름이 없으면 색 이름으로 대신해 입장했다고 안내한다
-  const koColor = color === RED ? "빨간색" : color === BLUE ? "파란색" : "노란색";
-  const enColor = color === RED ? "Red" : color === BLUE ? "Blue" : "Yellow";
+  const koColor = color === RED ? "빨간색" : color === G.aiColor ? "파란색" : "노란색";
+  const enColor = color === RED ? "Red" : color === G.aiColor ? "Blue" : "Yellow";
   speakVoiceAlert(koColor + " 상대가 입장했어요",
                   enColor + " has joined");
 }
@@ -1545,9 +1546,9 @@ function announceJoinedOpponentsVoice() {
   // [상세주석] 참가 현황 문자열(예: RB, RBY)을 읽는다
   const roster = String(G.rosterJoined || "");
   // [상세주석] 빨강·파랑·노랑 순서로 입장 여부를 확인한다
-  for (const c of [RED, BLUE, YELLOW]) {
+  for (const c of [RED, G.aiColor, YELLOW]) {
     // [상세주석] 색상에 대응하는 참가 현황 글자를 정한다
-    const letter = c === RED ? "R" : c === BLUE ? "B" : "Y";
+    const letter = c === RED ? "R" : c === G.aiColor ? "B" : "Y";
     // [상세주석] 입장한 상대이면 이름을 불러 안내한다(같은 상대는 함수 안에서 한 번으로 막는다)
     if (roster.includes(letter)) speakOpponentJoinedVoice(c);
   }
@@ -1616,13 +1617,13 @@ function onTurnTimeout() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.timeLimitSec <= 0 || !G.turnDeadlineAt) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.aiThinking || (G.vsAi && G.turn === BLUE)) return;
+  if (G.aiThinking || (G.vsAi && G.turn === G.aiColor)) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.gameOver || G.aiThinking) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && (G.waitingOpponent || G.turn !== G.myColor)) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.vsAi && G.turn === BLUE) return;
+  if (G.vsAi && G.turn === G.aiColor) return;
   toast(tr("시간이 다 돼서 차례가 넘어갑니다", "Time up — turn passes"));
   G.history.push(encode());
   G.selected = null; G.legal = new Set();
@@ -1655,7 +1656,9 @@ function autoRotationDeg() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.online && G.swapHomes && G.myColor === BLUE) return 180;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online) return 60;
+  if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online)
+    return humanColor() === RED ? 60 : -60;
+  if (G.vsAi && G.swapHomes && !G.online && humanColor() === BLUE) return 180;
   // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
   return 0;
 }
@@ -2543,14 +2546,14 @@ function drawBadges(g) {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-      if (G.vsAi && G.turn === BLUE) icon = "🤖";
+      if (G.vsAi && G.turn === G.aiColor) icon = "🤖";
       // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
       else if (G.online && G.turn !== G.myColor) icon = "⏳";
       // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
       else icon = "👤";
     } else if (G.swapHomes && (name === "Ytop" || name === "Ybot")) icon = "🏠";
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
-    else if (G.vsAi && name === startCamp(BLUE)) icon = "🤖";
+    else if (G.vsAi && name === startCamp(G.aiColor)) icon = "🤖";
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else icon = "◆";
 
@@ -2713,14 +2716,16 @@ function updateBanner() {
     title = "🟡  " + tr("노란 말 차례예요", "Yellow's turn");
   } else if (G.turn === RED) {
     colors = ["#e85442", "#b3261c"];
-    title = G.online
+    title = G.vsAi && G.aiColor === RED
+      ? "🤖  " + tr("빨간 말(AI)이 생각 중이에요", "Red (AI) is thinking…")
+      : G.online
       ? (G.turn === G.myColor ? "🔴  " + tr("내 차례예요!", "Your turn!")
                               : "⚪  " + tr("상대 차례예요", "Opponent's turn"))
       : "🔴  " + tr("빨간 말 차례예요", "Red's turn");
   } else {
     colors = ["#4275e8", "#1f47b3"];
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (G.vsAi) title = "🤖  " + tr("파란 말(AI)이 생각 중이에요", "Blue (AI) is thinking…");
+    if (G.vsAi && G.aiColor === BLUE) title = "🤖  " + tr("파란 말(AI)이 생각 중이에요", "Blue (AI) is thinking…");
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else if (G.online) title = G.turn === G.myColor
       ? "🔵  " + tr("내 차례예요!", "Your turn!")
@@ -2909,9 +2914,37 @@ function pickOnlineThree() {
   showOnline(true);
 }
 // [상세주석] `pickMode` 관련 값/처리(pick Mode)
+let pendingMode = null;
 function pickMode(vsAi, swap, count, three) {
+  pendingMode = {vsAi, swap, count, three: !!three};
+  const sel = G.localColorChoice;
+  let html = "<h2>" + (vsAi ? tr("내 말 색 선택", "Choose Your Colour")
+                            : tr("먼저 두는 색 선택", "Choose First Colour")) + "</h2>"
+    + cardHtml("🎲", tr("자동", "Auto"),
+        vsAi ? tr("빨강으로 시작해요", "You play Red") : tr("빨강부터 시작해요", "Red moves first"),
+        sel === 0, "pickLocalColor(0)")
+    + cardHtml("🔴", tr("빨강", "Red"),
+        vsAi ? tr("내 말이 빨강, AI가 파랑이에요", "You are Red, AI is Blue")
+             : tr("빨강부터 차례가 돌아요", "Red moves first"),
+        sel === RED, "pickLocalColor(1)")
+    + cardHtml("🔵", tr("파랑", "Blue"),
+        vsAi ? tr("내 말이 파랑, AI가 빨강이에요", "You are Blue, AI is Red")
+             : tr("파랑부터 차례가 돌아요", "Blue moves first"),
+        sel === BLUE, "pickLocalColor(2)");
+  if (three) {
+    html += cardHtml("🟡", tr("노랑", "Yellow"),
+        tr("노랑부터 차례가 돌아요", "Yellow moves first"),
+        sel === YELLOW, "pickLocalColor(3)");
+  }
+  html += '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + tr("취소", "Cancel") + "</button></div>";
+  openSheet(html);
+}
+function pickLocalColor(c) {
+  G.localColorChoice = c;
+  if (pendingMode && pendingMode.vsAi) G.aiColor = c === BLUE ? RED : BLUE;
   closeSheet();
-  setMode(vsAi, swap, count, three);
+  if (pendingMode) setMode(pendingMode.vsAi, pendingMode.swap, pendingMode.count, pendingMode.three);
 }
 // [상세주석] 온라인 시작 전 희망 말 색상을 고른다(0=자동)
 function setPreferredColor(c) {
@@ -3118,7 +3151,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.31", "Version 3.1.31") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.32", "Version 3.1.32") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3307,7 +3340,7 @@ function showHelp() {
   const ko = [
     ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다."],
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
-    ["시작과 제한시간", "▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다."],
+    ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n양쪽 모두 같은 버전을 써야 합니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다."],
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기 버튼이나 진영 배지를 누르면 판이 돌아갑니다."]

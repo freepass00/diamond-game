@@ -1777,9 +1777,65 @@ function startOnline(host) {
 // [상세주석] 온라인 연결을 끊고 정리한다
 function stopOnline() {
   G.online = false; G.waitingOpponent = false;
+  // [상세주석] 온라인을 그만두면 저장해 둔 방 정보도 지운다(복원 중에는 지우지 않는다)
+  if (!G.restoringOnline) { try { localStorage.removeItem("onlineSession"); } catch (e) {} }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.mqtt) { G.mqtt.close(); G.mqtt = null; }
 }
+// [상세주석] 브라우저 탭이 새로고침돼도 온라인 방으로 돌아올 수 있게 방 정보를 저장한다
+function saveOnlineSession() {
+  if (!G.online || G.gameOver) return;
+  try {
+    localStorage.setItem("onlineSession", JSON.stringify({
+      ts: Date.now(), roomCode: G.roomCode, isHost: G.isHost, myId: G.myId,
+      myColor: G.myColor, preferredColor: G.preferredColor, preferredFirst: G.preferredFirst,
+      firstColor: G.firstColor, onlineThree: G.onlineThree, swapHomes: G.swapHomes,
+      pieceCount: G.pieceCount, board: encode(), waitingOpponent: G.waitingOpponent,
+      rosterJoined: G.rosterJoined, guestColors: G.guestColors, playerNames: G.playerNames,
+      started: G.started, paused: G.paused, elapsedMs: Math.max(0, Date.now() - G.gameStartedAt),
+      undoCounts: G.undoCounts, lastMover: G.lastMover,
+      onlineColorAssigned: G.onlineColorAssigned, timeLimitSec: G.timeLimitSec,
+      showHints: G.showHints
+    }));
+  } catch (e) {}
+}
+// [상세주석] 저장된 온라인 방이 있으면 복원해 다시 연결한다(30분 이내만)
+function restoreOnlineSession() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("onlineSession") || "null"); } catch (e) {}
+  if (!saved || !saved.roomCode || Date.now() - saved.ts > 30 * 60 * 1000) return false;
+  G.restoringOnline = true;
+  stopOnline();
+  G.online = true; G.isHost = saved.isHost; G.myId = saved.myId;
+  G.roomCode = saved.roomCode; G.myColor = saved.myColor;
+  G.preferredColor = saved.preferredColor; G.preferredFirst = saved.preferredFirst;
+  G.firstColor = saved.firstColor; G.onlineThree = saved.onlineThree;
+  G.threePlayer = saved.onlineThree; G.swapHomes = saved.swapHomes;
+  G.pieceCount = saved.pieceCount; G.waitingOpponent = saved.waitingOpponent;
+  G.rosterJoined = saved.rosterJoined; G.guestColors = saved.guestColors || {};
+  G.playerNames = saved.playerNames || {}; G.started = saved.started;
+  G.paused = saved.paused; G.undoCounts = saved.undoCounts || [0,0,0,0];
+  G.lastMover = saved.lastMover || 0;
+  G.onlineColorAssigned = saved.onlineColorAssigned;
+  G.timeLimitSec = saved.timeLimitSec; G.showHints = saved.showHints;
+  G.vsAi = false; G.gameOver = false; G.recordSaved = false;
+  G.gameStartedAt = Date.now() - (saved.elapsedMs || 0);
+  G.pauseStartedAt = G.paused ? Date.now() : 0;
+  decode(saved.board);
+  G.mqtt = new MqttWs(G.roomCode, G.myId);
+  G.mqtt.onMessage = onOnlineMessage;
+  G.mqtt.onConnected = () => {
+    toast(tr("온라인 방에 다시 연결됐어요", "Reconnected to the room"));
+    if (!G.isHost) G.mqtt.publish(G.myId + "~HELLO~" + cleanMyName(G.playerName) + "~" + G.preferredColor);
+    else if (!G.waitingOpponent) sendSync("STATE");
+  };
+  G.mqtt.start();
+  G.restoringOnline = false;
+  updateUI();
+  return true;
+}
+setInterval(saveOnlineSession, 2000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveOnlineSession(); });
 // [상세주석] 현재 상태를 온라인 상대에게 보낸다(상태 문자열 조립)
 function sendSync(type) {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -3326,7 +3382,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.52", "Version 3.1.52") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.53", "Version 3.1.53") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3566,7 +3622,7 @@ $("langBtn").addEventListener("click", () => {
   updateUI();
 });
 
-newGame();
+if (!restoreOnlineSession()) newGame();
 resize();
 applyWakeLock();
 </script>

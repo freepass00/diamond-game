@@ -3514,7 +3514,8 @@ function showSettings() {
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
     + tr("버전 " + GAME_VERSION, "Version " + GAME_VERSION)
     // [상세주석] 블로그 주소에 하이퍼링크를 걸고 개발자 이름 L.Y.W를 함께 적는다
-    + '<br><a href="https://blog.naver.com/magixtech" target="_blank" rel="noopener" style="color:#8c7860">blog.naver.com/magixtech</a> - L.Y.W</div>' 
+    + '<br>Creator: L.Y.W<br><a href="https://blog.naver.com/magixtech" target="_blank" rel="noopener" style="color:#8c7860;text-decoration:none">🔗 '
+    + tr("블로그 바로가기", "Visit the blog") + "</a></div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3733,7 +3734,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.69";
+const GAME_VERSION = "3.1.70";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

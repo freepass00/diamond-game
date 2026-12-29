@@ -1575,6 +1575,35 @@ function speakVoiceAlert(koText, enText) {
     synth.speak(utterance);
   } catch (e) {}
 }
+// [상세주석] 선공자 이름: 온라인은 등록 이름, AI전은 나/AI, 그 외는 색 이름
+function firstPlayerName(c) {
+  if (G.online) {
+    const n = cleanName(c === G.myColor ? cleanMyName(G.playerName) : G.playerNames[c]);
+    if (n) return n + tr("님", "");
+  }
+  if (G.vsAi) return c === G.aiColor ? "AI" : tr("당신", "You");
+  return c === RED ? tr("빨간 말", "Red") : c === BLUE ? tr("파란 말", "Blue") : tr("노란 말", "Yellow");
+}
+// [상세주석] 첫수를 두기 전이면 상단 표시를 눌러 선공자를 바꿀 수 있다(온라인은 방장만)
+function cycleFirstPlayer() {
+  if (G.moveCount > 0 || G.gameOver || (G.online && G.waitingOpponent)) return;
+  if (G.online && !G.isHost) {
+    toast(tr("선공은 방장만 바꿀 수 있어요", "Only the host can change who goes first"));
+    return;
+  }
+  const colors = G.threePlayer ? [RED, BLUE, YELLOW] : [RED, BLUE];
+  G.turn = colors[(colors.indexOf(G.turn) + 1) % colors.length];
+  G.firstColor = G.turn;
+  G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
+  refreshTurnTimer(); updateUI();
+  speakVoiceAlert(firstPlayerName(G.turn) + tr(" 선공입니다", " goes first"),
+                  firstPlayerName(G.turn) + " goes first");
+  if (G.online) sendSync("STATE");
+  else if (G.vsAi && G.started && !G.paused && G.turn === G.aiColor && !G.aiThinking) {
+    G.aiThinking = true; updateUI();
+    setTimeout(aiMove, aiDelayMs());
+  }
+}
 // [상세주석] 새 게임 시작 음성을 한 판에 한 번만 낸다(내가 시작 버튼을 눌렀든, 방장이 시작해 원격으로 시작됐든 방장·참가자 모두)
 function speakGameStartVoiceOnce() {
   // [상세주석] 이미 냈거나 게임이 끝났으면 다시 내지 않는다(일시정지 후 재개·재동기화 중복 방지)
@@ -1582,7 +1611,8 @@ function speakGameStartVoiceOnce() {
   // [상세주석] 음성알림이 꺼져 있을 때 시작했으면 나중에 켜도 뒤늦게 말하지 않게 먼저 낸 것으로 표시한다
   G.startVoiceSpoken = true;
   // [상세주석] 시작 응원 음성을 낸다(음성알림 켜졌을 때만)
-  speakVoiceAlert("게임 시작! 깡총깡총 뛰어볼까요?", "Game start! Let's hop hop!");
+  speakVoiceAlert("게임 시작! " + firstPlayerName(G.turn) + " 선공입니다. 깡총깡총 뛰어볼까요?",
+                  "Game start! " + firstPlayerName(G.turn) + " goes first. Let's hop hop!");
 }
 // [상세주석] 승리한 사람 이름을 불러 음성으로 축하한다(온라인은 그 색상 참가자 이름, 없으면 색 이름, 오프라인은 색 이름)
 function speakWinnerVoice(color) {
@@ -2445,6 +2475,8 @@ function resize() {
   draw();
 }
 window.addEventListener("resize", resize);
+// [상세주석] 상단 표시를 누르면 첫수 전에 선공자를 바꾼다
+$("banner").addEventListener("click", cycleFirstPlayer);
 // [상세주석] 배너 줄 수가 늘어 보드 영역 높이가 바뀌어도 캔버스를 그 크기에 맞춰 다시 그린다(보드 잘림 방지)
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.getElementById("boardWrap"));
 
@@ -3070,6 +3102,12 @@ function updateBanner() {
       : "⚪  " + tr("상대 차례예요", "Opponent's turn");
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else title = "🔵  " + tr("파란 말 차례예요", "Blue's turn");
+  }
+  // [상세주석] 첫수를 두기 전에는 누가 선공인지 명확히 표시하고, 누르면 바꿀 수 있음을 알린다
+  if (G.moveCount === 0 && !G.gameOver && !(G.online && G.waitingOpponent)) {
+    const dot = G.turn === RED ? "🔴" : G.turn === BLUE ? "🔵" : "🟡";
+    title = dot + "  " + tr("선공: ", "First: ") + firstPlayerName(G.turn)
+      + tr(" (표시를 누르면 변경)", " (tap to change)");
   }
   banner.style.background = "linear-gradient(" + colors[0] + "," + colors[1] + ")";
   $("bannerTitle").textContent = title;
@@ -3709,7 +3747,7 @@ function showHelp() {
   const ko = [
     ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n출발 진영은 주황 점선 링이 돌고, 도착 진영에는 차례 색 실선 링과 큰 깃발이 서 있습니다. 확대해서 깃발이 화면 밖이면 가장자리에 깃발과 방향 화살표가 뜹니다. 도착 표시는 반투명이라 도착한 말이 가려지지 않습니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다."],
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
-    ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
+    ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작되고, 선공자를 음성으로 알려줍니다. 첫수를 두기 전에는 상단 선공 표시를 눌러 선공자를 바꿀 수 있습니다(온라인은 방장만).\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다. 요청은 상대에게 닿을 때까지 다시 보내며, 상대가 이미 둔 뒤에는 무를 수 없습니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n고른 색의 진영이 항상 제일 아래에 옵니다. 판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
@@ -3736,7 +3774,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.1";
+const GAME_VERSION = "3.2.2";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

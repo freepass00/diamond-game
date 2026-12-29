@@ -3081,7 +3081,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.20", "Version 3.1.20") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.21", "Version 3.1.21") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }
@@ -3218,28 +3218,40 @@ function showGameOver() {
     + '<button class="primary" onclick="closeSheet();newGame()">'
     + tr("새 게임", "New Game") + "</button></div>");
 }
-// Back button: ask before leaving the game page.
+// [상세주석] 뒤로가기 종료 확인: 막이 기록을 하나 쌓아 두고 뒤로가기가 그 기록을
+// [상세주석] 소비하면 종료 창을 띄운다. 창을 띄울 때 막이 기록을 곧바로 다시 쌓아야
+// [상세주석] 종료 창이 떠 있는 상태에서 뒤로가기를 또 눌러도 바로 나가지 않는다.
+let exitingGame = false;
 history.pushState({ diamond: true }, "");
+// [상세주석] 크롬은 화면을 한 번도 누르지 않은 페이지의 막이 기록을 건너뛰고 바로
+// [상세주석] 나갈 수 있어, 처음 누르는 순간 막이 기록을 한 번 더 쌓아 둔다.
+window.addEventListener("pointerdown", () => {
+  history.pushState({ diamond: true }, "");
+}, { once: true });
 window.addEventListener("popstate", () => {
+  // [상세주석] 종료를 확정해 나가는 중이면 막이 기록을 지나 이전 페이지로 계속 간다
+  if (exitingGame) { history.back(); return; }
+  // [상세주석] 막이 기록을 즉시 다시 쌓아 다음 뒤로가기도 종료 창으로 받는다
+  history.pushState({ diamond: true }, "");
   openSheet("<h2>" + tr("게임 종료", "Exit Game") + "</h2>"
     + '<div class="note">' + tr("게임을 종료할까요?", "Do you want to exit the game?") + "</div>"
     + '<div class="dlgbtns"><button onclick="cancelExit()">'
     + tr("취소", "Cancel") + '</button><button class="primary" onclick="confirmExit()">'
     + tr("종료", "Exit") + "</button></div>");
 });
-// [상세주석] `cancelExit` 관련 값/처리(cancel Exit)
+// [상세주석] 취소하면 창만 닫는다. 막이 기록은 뒤로가기를 받았을 때 이미 다시 쌓였다.
 function cancelExit() {
   closeSheet();
-  history.pushState({ diamond: true }, "");
 }
-// [상세주석] `confirmExit` 관련 값/처리(confirm Exit)
+// [상세주석] 종료를 확정하면 막이 기록들을 지나 이전 페이지로 나간다
 function confirmExit() {
+  exitingGame = true;
   closeSheet();
   history.back();
 }
 window.addEventListener("beforeunload", e => {
-  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.started && !G.gameOver) {
+  // [상세주석] 종료를 확정한 뒤에는 브라우저 확인을 또 띄우지 않는다
+  if (!exitingGame && G.started && !G.gameOver) {
     e.preventDefault();
     e.returnValue = "";
   }

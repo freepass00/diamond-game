@@ -1755,14 +1755,15 @@ function setMode(vsAi, swap, count, three) {
 }
 // [상세주석] 모드에 따라 자동으로 돌리는 판 각도
 function autoRotationDeg() {
-  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.online && G.swapHomes && G.myColor === BLUE) return 180;
-  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (G.vsAi && !G.swapHomes && !G.threePlayer && !G.online)
-    return humanColor() === RED ? 60 : -60;
-  if (G.vsAi && G.swapHomes && !G.online && humanColor() === BLUE) return 180;
-  // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
-  return 0;
+  // [상세주석] 고른 색(온라인은 내 색, AI전은 내 색, 한 폰 대전은 먼저 두는 색)이 항상 제일 아래로 오게 돌린다
+  const c = G.online ? G.myColor : G.vsAi ? humanColor()
+    : (G.localColorChoice !== 0 ? G.localColorChoice : RED);
+  // [상세주석] 시작 진영 꼭지점 각도: 위 노랑 -90, 우상 파랑 -30, 우하 빨강 30, 아래 노랑 90, 좌하 파랑 150, 좌상 빨강 -150
+  const camp = startCamp(c);
+  const angle = camp === "Ytop" ? -90 : camp === "Bur" ? -30 : camp === "Rlr" ? 30
+    : camp === "Ybot" ? 90 : camp === "Bll" ? 150 : -150;
+  // [상세주석] 아래(90도)로 오도록 돌릴 각도를 돌려준다
+  return 90 - angle;
 }
 // [상세주석] 화면에 적용할 전체 판 회전 각도(자동+수동)
 function boardRotationDeg() { return autoRotationDeg() + G.displayRotDeg; }
@@ -3711,7 +3712,7 @@ function showHelp() {
     ["시작과 제한시간", "대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작됩니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다. 요청은 상대에게 닿을 때까지 다시 보내며, 상대가 이미 둔 뒤에는 무를 수 없습니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
-    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
+    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n고른 색의 진영이 항상 제일 아래에 옵니다. 판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
   ];
   const en = [
     ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win."],
@@ -3735,7 +3736,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.72";
+const GAME_VERSION = "3.2.1";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

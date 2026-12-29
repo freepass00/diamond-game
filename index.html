@@ -2714,8 +2714,8 @@ function drawGoalEdgeIndicator(g) {
   if (i < 0) return;
   const tip = ptXY(campTriangles[i][0], g);
   const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy);
-  const bx = tip.x + dx / len * g.spacing * 1.02;
-  const by = tip.y + dy / len * g.spacing * 1.02;
+  const bx = tip.x + dx / len * g.spacing * 1.42;
+  const by = tip.y + dy / len * g.spacing * 1.42;
   const rot = boardRotationDeg() * Math.PI / 180;
   const rx = (bx - g.cx) * Math.cos(rot) - (by - g.cy) * Math.sin(rot);
   const ry = (bx - g.cx) * Math.sin(rot) + (by - g.cy) * Math.cos(rot);
@@ -2753,8 +2753,8 @@ function drawBadges(g) {
   campNames.forEach((name, i) => {
     const tip = ptXY(campTriangles[i][0], g);
     const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy);
-    const bx = tip.x + dx / len * sp * 1.02;
-    const by = tip.y + dy / len * sp * 1.02;
+    const bx = tip.x + dx / len * sp * 1.42;
+    const by = tip.y + dy / len * sp * 1.42;
     const isTurnStart = !G.gameOver && name === startCamp(G.turn);
     const isTurnGoal = !G.gameOver && name === goalCamp(G.turn);
     const rad = sp * ((isTurnStart || isTurnGoal) ? 0.62 : 0.46);
@@ -2933,8 +2933,8 @@ function tapAt(x, y) {
   for (let bi = 0; bi < badgeAngles.length; bi++) {
     const tip = ptXY(campTriangles[bi][0], g);
     const dx2 = tip.x - g.cx, dy2 = tip.y - g.cy, len2 = Math.hypot(dx2, dy2);
-    const bbx = tip.x + dx2 / len2 * g.spacing * 1.02;
-    const bby = tip.y + dy2 / len2 * g.spacing * 1.02;
+    const bbx = tip.x + dx2 / len2 * g.spacing * 1.42;
+    const bby = tip.y + dy2 / len2 * g.spacing * 1.42;
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (Math.hypot(bx - bbx, by - bby) < g.spacing * 0.78) {
       animateRotationTo(90 - badgeAngles[bi] - autoRotationDeg(), false);
@@ -3678,7 +3678,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.1.62";
+const GAME_VERSION = "3.1.63";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

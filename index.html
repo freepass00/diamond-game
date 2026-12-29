@@ -150,6 +150,19 @@
   .helpsec h3 { margin:0 0 4px; font-size:17px; font-weight:800; }
   .helpsec p { margin:0; font-size:15px; line-height:1.55; color:#37322d; white-space:pre-line; }
   .note { font-size:12px; color:#78664f; margin-top:10px; }
+  /* 작은 화면 가로: 왼쪽에 게임판, 오른쪽에 제목·표시·버튼 */
+  @media (orientation: landscape) and (max-height: 600px) {
+    body { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,42vw);
+           grid-template-rows:auto auto auto auto auto; column-gap:10px;
+           padding:6px 10px; }
+    #boardWrap { grid-column:1; grid-row:1 / span 5; }
+    header { grid-column:2; grid-row:1; }
+    #banner { grid-column:2; grid-row:2; }
+    .menurow { grid-column:2; margin-top:6px; }
+    .menurow button { height:34px; font-size:13px; }
+    #title { font-size:20px; height:26px; line-height:26px; }
+    #subtitle { display:none; }
+  }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -1581,12 +1594,18 @@ function firstPlayerName(c) {
     const n = cleanName(c === G.myColor ? cleanMyName(G.playerName) : G.playerNames[c]);
     if (n) return n + tr("님", "");
   }
-  if (G.vsAi) return c === G.aiColor ? "AI" : tr("당신", "You");
+  if (G.vsAi) {
+    if (c === G.aiColor) return "AI";
+    const my = cleanMyName(G.playerName);
+    return my ? my + tr("님", "") : tr("나", "You");
+  }
   return c === RED ? tr("빨간 말", "Red") : c === BLUE ? tr("파란 말", "Blue") : tr("노란 말", "Yellow");
 }
 // [상세주석] 첫수를 두기 전이면 상단 표시를 눌러 선공자를 바꿀 수 있다(온라인은 방장만)
 function cycleFirstPlayer() {
   if (G.moveCount > 0 || G.gameOver || (G.online && G.waitingOpponent)) return;
+  // [상세주석] 무르기로 아무도 안 둔 상태가 돼도 선공을 바꿀 수 있다. 바꾸면 멈춤이 돼 바로 시작하지 않는다
+  if (G.started && !G.paused) pauseGame();
   if (G.online && !G.isHost) {
     toast(tr("선공은 방장만 바꿀 수 있어요", "Only the host can change who goes first"));
     return;
@@ -1599,10 +1618,7 @@ function cycleFirstPlayer() {
   speakVoiceAlert(firstPlayerName(G.turn) + tr(" 선공입니다", " goes first"),
                   firstPlayerName(G.turn) + " goes first");
   if (G.online) sendSync("STATE");
-  else if (G.vsAi && G.started && !G.paused && G.turn === G.aiColor && !G.aiThinking) {
-    G.aiThinking = true; updateUI();
-    setTimeout(aiMove, aiDelayMs());
-  }
+  // [상세주석] 선공을 바꿔도 바로 시작하지 않고, 시작 버튼을 눌러야 시작한다
 }
 // [상세주석] 새 게임 시작 음성을 한 판에 한 번만 낸다(내가 시작 버튼을 눌렀든, 방장이 시작해 원격으로 시작됐든 방장·참가자 모두)
 function speakGameStartVoiceOnce() {
@@ -2486,7 +2502,7 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 // [상세주석] 상단 표시를 누르면 첫수 전에 선공자를 바꾼다
-$("banner").addEventListener("click", cycleFirstPlayer);
+document.getElementById("banner").addEventListener("click", cycleFirstPlayer);
 // [상세주석] 배너 줄 수가 늘어 보드 영역 높이가 바뀌어도 캔버스를 그 크기에 맞춰 다시 그린다(보드 잘림 방지)
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.getElementById("boardWrap"));
 
@@ -3784,7 +3800,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.3";
+const GAME_VERSION = "3.2.5";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

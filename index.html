@@ -2549,33 +2549,30 @@ function drawGoalEdgeIndicator(g) {
   const ry = (bx - g.cx) * Math.sin(rot) + (by - g.cy) * Math.cos(rot);
   const sx = g.cx + panX + rx * zoom;
   const sy = g.cy + panY + ry * zoom * (G.view3d ? 0.82 : 1);
-  const marginX = 52, marginY = 44;
+  const marginX = 30, marginY = 24;
   if (sx >= marginX && sx <= g.w - marginX && sy >= marginY && sy <= g.h - marginY) return;
   const ex = Math.max(marginX, Math.min(g.w - marginX, sx));
   const ey = Math.max(marginY, Math.min(g.h - marginY, sy));
   const dpr = window.devicePixelRatio || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // 타원 없이 작은 깃발과 화살표만 옅게: 말을 가리지 않는다
+  const poleX = ex - 14;
+  ctx.beginPath(); ctx.moveTo(poleX, ey - 9); ctx.lineTo(poleX, ey + 9);
+  ctx.strokeStyle = "rgba(90,70,50,.43)"; ctx.lineWidth = 2; ctx.stroke();
   ctx.beginPath();
-  ctx.roundRect(ex - 46, ey - 26, 92, 52, 26);
-  ctx.fillStyle = "rgba(255,255,255,.43)"; ctx.fill();
-  ctx.strokeStyle = turnColorCss(0.6); ctx.lineWidth = 2.5; ctx.stroke();
-  const poleX = ex - 24;
-  ctx.beginPath(); ctx.moveTo(poleX, ey - 15); ctx.lineTo(poleX, ey + 15);
-  ctx.strokeStyle = "rgba(90,70,50,.6)"; ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(poleX, ey - 15);
-  ctx.lineTo(poleX + 26, ey - 8);
-  ctx.lineTo(poleX + 20, ey - 1);
-  ctx.lineTo(poleX + 26, ey + 6);
-  ctx.lineTo(poleX, ey + 10);
+  ctx.moveTo(poleX, ey - 9);
+  ctx.lineTo(poleX + 15, ey - 5);
+  ctx.lineTo(poleX + 11, ey - 1);
+  ctx.lineTo(poleX + 15, ey + 3);
+  ctx.lineTo(poleX, ey + 6);
   ctx.closePath();
-  ctx.fillStyle = turnColorCss(0.6); ctx.fill();
+  ctx.fillStyle = turnColorCss(0.43); ctx.fill();
   const arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
   let ai = Math.round(Math.atan2(sy - ey, sx - ex) / (Math.PI / 4));
   if (ai < 0) ai += 8;
-  ctx.font = "bold 26px sans-serif";
+  ctx.font = "bold 17px sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(arrows[ai % 8], ex + 24, ey + 1);
+  ctx.fillText(arrows[ai % 8], ex + 14, ey + 1);
 }
 
 // [상세주석] 진영 꼭지점 배지(차례/목표 표시)를 그린다
@@ -3236,7 +3233,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.43", "Version 3.1.43") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.44", "Version 3.1.44") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

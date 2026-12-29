@@ -2147,7 +2147,17 @@ function onOnlineMessage(msg) {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 18) G.lastMover = parseInt(f[18], 10) || 0;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (f.length > 19 && !G.isHost) G.showHints = f[19] === "1";
+  // [상세주석] 방장이 고른 힌트 설정을 모두에게 적용하고, 바뀌면 참가자에게 알려준다
+  if (f.length > 19 && !G.isHost) {
+    const hostHints = f[19] === "1";
+    if (hostHints !== G.showHints && G.started && !G.waitingOpponent) {
+      toast(hostHints ? tr("방장이 힌트를 켰어요", "Host turned hints on")
+                      : tr("방장이 힌트를 껐어요", "Host turned hints off"));
+      speakVoiceAlert(hostHints ? "방장이 힌트를 켰어요" : "방장이 힌트를 껐어요",
+                      hostHints ? "Host turned hints on" : "Host turned hints off");
+    }
+    G.showHints = hostHints;
+  }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f.length > 20) { const el = parseInt(f[20], 10) || 0; if (el > 0) G.gameStartedAt = Date.now() - el; }
   // [상세주석] 이름 정보 필드가 있으면 상대 이름을 합친다(구버전은 없음)
@@ -3774,7 +3784,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.2";
+const GAME_VERSION = "3.2.3";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

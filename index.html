@@ -2880,7 +2880,9 @@ function showMode() {
     + cardHtml("<span style=\"font-size:15px\">👤👤👤</span>", tr("3인 대전 · 같은 색 반대편", "3 Players · Same Colour Across"),
         tr("🔴 빨강 · 🔵 파랑 · 🟡 노랑 · 말 15개 · 한 휴대폰",
            "🔴 Red · 🔵 Blue · 🟡 Yellow · 15 pieces · one phone"),
-        cur === 8, "pickMode(false,false,15,true)"));
+        cur === 8, "pickMode(false,false,15,true)")
+    + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
+    + tr("취소", "Cancel") + "</button></div>");
 }
 // [상세주석] `pickOnlineThree` 관련 값/처리(pick Online Three)
 function pickOnlineThree() {
@@ -3097,7 +3099,7 @@ function showSettings() {
     + '<button class="' + (G.english ? "sel" : "") + '" onclick="setLanguage(true)">English</button>'
     + "</div>"
     + '<div style="text-align:center;color:#8c7860;font-size:13px;margin-top:10px">'
-    + tr("버전 3.1.26", "Version 3.1.26") + "<br>magixtech.com - L.Y.W</div>"
+    + tr("버전 3.1.27", "Version 3.1.27") + "<br>magixtech.com - L.Y.W</div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
     + tr("확인", "OK") + "</button></div>");
 }

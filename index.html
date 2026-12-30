@@ -3088,7 +3088,7 @@ function drawBadges(g) {
     // 진영 옆에 참가자 아이콘과 이름
     for (const c of [RED, BLUE, YELLOW]) {
       if (name !== startCamp(c)) continue;
-      const isMe = G.online ? c === G.myColor : (G.vsAi ? c !== G.aiColor : false);
+      const isMe = G.online ? c === G.myColor : (G.vsAi ? c !== G.aiColor : c === RED);
       const av = isMe ? G.avatar : G.playerAvatars[c];
       const nm = isMe ? cleanMyName(G.playerName) : G.playerNames[c];
       if (av === undefined && !nm) continue;
@@ -4010,7 +4010,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.58";
+const GAME_VERSION = "3.2.59";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

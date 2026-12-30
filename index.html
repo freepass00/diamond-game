@@ -3102,11 +3102,14 @@ function drawBadges(g) {
     let ax = tip.x + dx / len * sp * 2.9, ay = tip.y + dy / len * sp * 2.9;
     ax = Math.max(sp*0.9, Math.min(g.w - sp*0.9, ax));
     ay = Math.max(sp*0.9, Math.min(g.h - sp*1.5, ay));
+    ctx.save();
+    if (boardRotated()) { ctx.translate(ax, ay); ctx.rotate(-boardRotationDeg() * Math.PI / 180); ctx.translate(-ax, -ay); }
     ctx.beginPath(); ctx.arc(ax, ay, sp*0.78, 0, Math.PI*2);
     ctx.fillStyle="#ffffff"; ctx.fill(); ctx.strokeStyle=campColors[i]; ctx.lineWidth=sp*0.09; ctx.stroke();
     ctx.font=(sp*1.05)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
     ctx.fillText(AVATARS[av||0], ax, ay+1);
     if (nm) { ctx.font="bold "+(sp*0.44)+"px sans-serif"; ctx.fillStyle="#3a2c1c"; ctx.fillText(nm, ax, ay+sp*1.25); }
+    ctx.restore();
   }
 }
 
@@ -4021,7 +4024,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.66";
+const GAME_VERSION = "3.2.67";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

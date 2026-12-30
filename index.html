@@ -2583,7 +2583,7 @@ const campColors = ["#ffd65a","#6e96ff","#f0786e","#ffd65a","#6e96ff","#f0786e"]
 function boardGeom() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
-  return {w, h, spacing: Math.min(w, h) / 17, cx: w / 2, cy: h / 2};
+  return {w, h, spacing: Math.min(w, h) / 19, cx: w / 2, cy: h / 2};
 }
 // [상세주석] 보드 좌표를 화면 픽셀 좌표로 바꾼다
 function ptXY(p, g) {
@@ -4024,7 +4024,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.67";
+const GAME_VERSION = "3.2.68";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

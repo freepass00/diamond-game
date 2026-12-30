@@ -1642,6 +1642,9 @@ function cycleFirstPlayer() {
   G.firstColor = G.turn;
   G.selected = null; G.legal = new Set(); G.timerTurnKey = "";
   refreshTurnTimer(); updateUI();
+  // [상세주석] 선공이 내 색이 되는 순간 내 진영이 가장 아래로 오게 판을 돌린다
+  if ((G.vsAi && G.turn === humanColor()) || (G.online && G.turn === G.myColor))
+    animateRotationTo(0, false);
   speakVoiceAlert(firstPlayerName(G.turn) + tr(" 선공입니다", " goes first"),
                   firstPlayerName(G.turn) + " goes first");
   if (G.online) sendSync("STATE");
@@ -2218,7 +2221,10 @@ function onOnlineMessage(msg) {
     // [상세주석] 받은 선공 색상 번호를 읽는다
     const fc = parseInt(f[24], 10) || 0;
     // [상세주석] 2인은 빨강/파랑, 3인은 노랑까지만 유효하다
-    if (fc === RED || fc === BLUE || (G.threePlayer && fc === YELLOW)) G.firstColor = fc;
+    if (fc === RED || fc === BLUE || (G.threePlayer && fc === YELLOW)) {
+      if (fc !== G.firstColor && fc === G.myColor && G.moveCount === 0) animateRotationTo(0, false);
+      G.firstColor = fc;
+    }
     // [상세주석] 현재 차례는 decode로 받은 값을 우선하며 선공 색상으로 강제 변경하지 않는다
   }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -3929,7 +3935,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.46";
+const GAME_VERSION = "3.2.47";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

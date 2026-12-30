@@ -3398,7 +3398,8 @@ document.addEventListener("visibilitychange", () => {
 function openSheet(html) {
   // [상세주석] 창이 이미 열려 있는 상태에서 다시 그릴 때(설정 항목을 눌렀을 때)는
   // [상세주석] 스크롤 위치를 유지해 보던 자리에서 이어서 볼 수 있게 한다
-  const keepScroll = $("overlay").classList.contains("open") ? $("sheet").scrollTop : 0;
+  const wasOpen = $("overlay").classList.contains("open");
+  const keepScroll = wasOpen ? $("sheet").scrollTop : 0;
   // [상세주석] 모든 창 오른쪽 위에 닫기(✕)를 둔다(이미 있는 창은 그대로)
   if (!html.includes("sheet-x"))
     html = '<button class="sheet-x" onclick="closeSheet()">✕</button>' + html;
@@ -3408,7 +3409,7 @@ function openSheet(html) {
   if (btnRows.length) btnRows[btnRows.length - 1].classList.add("sticky-ok");
   $("overlay").classList.add("open");
   $("sheet").scrollTop = keepScroll;
-  if (sheetKind === "settings" && !keepScroll) $("sheet").scrollTop = settingsScrollTop;
+  if (sheetKind === "settings" && !wasOpen) $("sheet").scrollTop = settingsScrollTop;
 }
 // [상세주석] 선택 창을 닫는다
 let sheetKind = "", settingsScrollTop = Number(localStorage.getItem("settingsScroll") || 0);
@@ -4019,7 +4020,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.64";
+const GAME_VERSION = "3.2.65";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

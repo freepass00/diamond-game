@@ -3090,10 +3090,10 @@ function drawBadges(g) {
       if (name !== startCamp(c)) continue;
       const isMe = G.online ? c === G.myColor : (G.vsAi ? c !== G.aiColor : c === RED);
       const av = isMe ? G.avatar : G.playerAvatars[c];
-      const nm = isMe ? cleanMyName(G.playerName) : G.playerNames[c];
+      const nm = isMe ? (cleanMyName(G.playerName) || tr("나","Me")) : G.playerNames[c];
       if (av === undefined && !nm) continue;
       const px = -dy / len, py = dx / len;
-      const ax = bx + px * sp * 1.15, ay = by + py * sp * 1.15;
+      const ax = bx + px * sp * 1.75 + dx/len*sp*0.35, ay = by + py * sp * 1.75 + dy/len*sp*0.35;
       ctx.beginPath(); ctx.arc(ax, ay, sp*0.52, 0, Math.PI*2);
       ctx.fillStyle="#ffffff"; ctx.fill(); ctx.strokeStyle=campColors[i]; ctx.lineWidth=sp*0.08; ctx.stroke();
       ctx.font=(sp*0.72)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
@@ -4010,7 +4010,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.59";
+const GAME_VERSION = "3.2.60";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

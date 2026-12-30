@@ -3063,7 +3063,24 @@ function drawBadges(g) {
     ctx.font = (rad * 1.15) + "px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = icon === "◆" ? (isTurnGoal ? turnColorCss(0.5) : campColors[i]) : "#000000";
-    ctx.fillText(icon, bx, by + 1);
+    // 참가자 진영 배지는 자기 아이콘으로 대체하고 옆에 이름을 적는다
+    let badgeIcon = icon, badgeName = "";
+    for (const c of [RED, BLUE, YELLOW]) {
+      if (name !== startCamp(c)) continue;
+      const isMe = c === G.myColor;
+      if (!isMe && !G.online) continue;
+      const av = isMe ? G.avatar : G.playerAvatars[c];
+      const nm = isMe ? (cleanMyName(G.playerName) || tr("나","Me")) : G.playerNames[c];
+      if (!isMe && av === undefined && !nm) continue;
+      badgeIcon = AVATARS[av || 0]; badgeName = nm || "";
+    }
+    ctx.fillText(badgeIcon, bx, by + 1);
+    if (badgeName) {
+      const px = -dy / len, py = dx / len;
+      ctx.font = "bold " + (sp * 0.44) + "px sans-serif";
+      ctx.fillStyle = "#3a2c1c";
+      ctx.fillText(badgeName, bx + px * sp * 1.15, by + py * sp * 1.15);
+    }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnGoal) {
       // 도착 깃발을 크게 세운다: 차례 색 깃발이라 집 바꾸기인지 같은 색인지 바로 안다
@@ -3088,31 +3105,6 @@ function drawBadges(g) {
     }
     ctx.restore();
   });
-  // 참가자 아이콘·이름: 판 밖, 자기 진영 꼭지점 바깥쪽에 고정
-  for (const c of [RED, BLUE, YELLOW]) {
-    const isMe = c === G.myColor;
-    if (!isMe && !G.online) continue;
-    const av = isMe ? G.avatar : G.playerAvatars[c];
-    const nm = isMe ? (cleanMyName(G.playerName) || tr("나","Me")) : G.playerNames[c];
-    if (!isMe && av === undefined && !nm) continue;
-    const i = campNames.indexOf(startCamp(c));
-    if (i < 0) continue;
-    const tip = ptXY(campTriangles[i][0], g);
-    const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy) || 1;
-    let ax = tip.x + dx / len * sp * 2.2 - dy / len * sp * 2.0, ay = tip.y + dy / len * sp * 2.2 + dx / len * sp * 2.0;
-    ax = Math.max(sp*0.9, Math.min(g.w - sp*0.9, ax));
-    ay = Math.max(sp*0.9, Math.min(g.h - sp*1.5, ay));
-    ctx.save();
-    if (boardRotated()) { ctx.translate(ax, ay); ctx.rotate(-boardRotationDeg() * Math.PI / 180); ctx.translate(-ax, -ay); }
-    ctx.beginPath(); ctx.arc(ax, ay, sp*0.78, 0, Math.PI*2);
-    ctx.fillStyle="#ffffff"; ctx.fill(); ctx.strokeStyle=campColors[i]; ctx.lineWidth=sp*0.09; ctx.stroke();
-    ctx.font=(sp*1.05)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.fillText(AVATARS[av||0], ax, ay+1);
-    if (nm) { ctx.font="bold "+(sp*0.44)+"px sans-serif"; ctx.fillStyle="#3a2c1c"; ctx.fillText(nm, ax, ay+sp*1.25); }
-    ctx.restore();
-  }
-}
-
 // ---------- Touch ----------
 // [상세주석] 터치 시작 정보(탭/드래그 구분용)
 let touchStart = null, pinchDist = 0, pinchZoom = 1;
@@ -4024,7 +4016,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.69";
+const GAME_VERSION = "3.2.70";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

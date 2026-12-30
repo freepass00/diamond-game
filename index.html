@@ -3090,7 +3090,7 @@ function drawBadges(g) {
   });
   // 참가자 아이콘·이름: 판 밖, 자기 진영 꼭지점 바깥쪽에 고정
   for (const c of [RED, BLUE, YELLOW]) {
-    const isMe = G.online ? c === G.myColor : (G.vsAi ? c !== G.aiColor : c === RED);
+    const isMe = c === G.myColor;
     if (!isMe && !G.online) continue;
     const av = isMe ? G.avatar : G.playerAvatars[c];
     const nm = isMe ? (cleanMyName(G.playerName) || tr("나","Me")) : G.playerNames[c];
@@ -3099,7 +3099,7 @@ function drawBadges(g) {
     if (i < 0) continue;
     const tip = ptXY(campTriangles[i][0], g);
     const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy) || 1;
-    let ax = tip.x + dx / len * sp * 2.9, ay = tip.y + dy / len * sp * 2.9;
+    let ax = tip.x + dx / len * sp * 2.2 - dy / len * sp * 2.0, ay = tip.y + dy / len * sp * 2.2 + dx / len * sp * 2.0;
     ax = Math.max(sp*0.9, Math.min(g.w - sp*0.9, ax));
     ay = Math.max(sp*0.9, Math.min(g.h - sp*1.5, ay));
     ctx.save();
@@ -4024,7 +4024,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.68";
+const GAME_VERSION = "3.2.69";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

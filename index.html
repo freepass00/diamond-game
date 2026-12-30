@@ -2793,8 +2793,6 @@ function draw() {
     });
     ctx.closePath();
     ctx.fillStyle = campColors[i]; ctx.fill();
-    ctx.strokeStyle = campColors[i];
-    ctx.lineWidth = sp * 0.36; ctx.lineJoin = "miter"; ctx.stroke();
   });
 
   // Lines
@@ -4024,7 +4022,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.81";
+const GAME_VERSION = "3.2.82";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

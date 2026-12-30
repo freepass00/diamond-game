@@ -3320,9 +3320,18 @@ function openSheet(html) {
   if (btnRows.length) btnRows[btnRows.length - 1].classList.add("sticky-ok");
   $("overlay").classList.add("open");
   $("sheet").scrollTop = keepScroll;
+  if (sheetKind === "settings" && !keepScroll) $("sheet").scrollTop = settingsScrollTop;
 }
 // [상세주석] 선택 창을 닫는다
-function closeSheet() { $("overlay").classList.remove("open"); }
+let sheetKind = "", settingsScrollTop = Number(localStorage.getItem("settingsScroll") || 0);
+function closeSheet() {
+  if (sheetKind === "settings") {
+    settingsScrollTop = $("sheet").scrollTop;
+    localStorage.setItem("settingsScroll", String(settingsScrollTop));
+  }
+  sheetKind = "";
+  $("overlay").classList.remove("open");
+}
 $("overlay").addEventListener("click", e => {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (e.target === $("overlay")) closeSheet();
@@ -3359,11 +3368,12 @@ function currentModeIndex() {
 }
 // [상세주석] `showMode` 관련 값/처리(show Mode)
 function showMode() {
-  const cur = currentModeIndex();
+  sheetKind = "mode";
+  const cur = Number(localStorage.getItem("lastMode") ?? 2);
   openSheet("<h2>" + tr("대전 방식 선택", "Choose Match Type") + "</h2>"
     + cardHtml("🌐", tr("온라인 2인 대전", "Online 2 Players"),
         tr("다른 휴대폰의 상대와 방 번호로 대전", "Play on two phones with a room code"),
-        cur === 0, "showOnline(false)")
+        cur === 0, "pickOnlineTwo()")
     + cardHtml("🌐", tr("온라인 3인 대전 · 같은 색 반대편", "Online 3 Players · Same Colour Across"),
         tr("말 15개 · 두 명이 방 번호로 참가", "15 pieces · two guests join with the room code"),
         cur === 1, "pickOnlineThree()")
@@ -3391,15 +3401,23 @@ function showMode() {
         cur === 8, "pickMode(false,false,15,true)")
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("취소", "Cancel") + "</button></div>");
+  const selCard = $("sheet").querySelector(".card.sel");
+  if (selCard) selCard.scrollIntoView({block: "center"});
 }
 // [상세주석] `pickOnlineThree` 관련 값/처리(pick Online Three)
+function pickOnlineTwo() {
+  localStorage.setItem("lastMode", "0");
+  showOnline(false);
+}
 function pickOnlineThree() {
+  localStorage.setItem("lastMode", "1");
   closeSheet();
   showOnline(true);
 }
 // [상세주석] `pickMode` 관련 값/처리(pick Mode)
 let pendingMode = null;
 function pickMode(vsAi, swap, count, three) {
+  localStorage.setItem("lastMode", String(three ? 8 : vsAi ? (swap ? (count === 17 ? 4 : 3) : 2) : (swap ? (count === 17 ? 7 : 6) : 5)));
   pendingMode = {vsAi, swap, count, three: !!three};
   const sel = G.localColorChoice;
   let html = "<h2>" + (vsAi ? tr("내 말 색 선택", "Choose Your Colour")
@@ -3573,6 +3591,7 @@ function joinRoom() {
 }
 // [상세주석] `showSettings` 관련 값/처리(show Settings)
 function showSettings() {
+  sheetKind = "settings";
   const limits = [0, 10, 15, 20, 25, 30];
   openSheet('<button class="sheet-x" onclick="closeSheet()">✕</button><h2>' + tr("설정", "Settings") + "</h2>"
     + '<div class="secttl">' + tr("👤 내 이름 (온라인에서만 사용)", "👤 My Name (online only)") + "</div>"
@@ -3908,7 +3927,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.43";
+const GAME_VERSION = "3.2.44";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

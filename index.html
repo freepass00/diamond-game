@@ -630,10 +630,6 @@ function confirmDeleteRecords(opp) {
     : opp + tr(" 님과의 기록을 지울까요? 되돌릴 수 없어요.", ": delete records against this opponent? This cannot be undone.");
   openSheet("<h2>" + tr("기록 지우기", "Delete Records") + "</h2>"
     + '<div class="note">' + msg + "</div>"
-    + '<div class="secttl">' + tr("🆔 내 고유번호 (다른 기기에 넣으면 같은 사람)", "🆔 My ID (enter on other device)") + "</div>"
-    + '<div class="joinrow"><input type="text" id="playerIdInput" maxlength="12" value="' + myPlayerId() + '" onchange="setPlayerId(this.value)"></div>'
-    + '<div class="secttl">' + tr("🙂 내 아이콘", "🙂 My Icon") + "</div>"
-    + '<div class="chiprow">' + AVATARS.map((a,i)=>'<button class="'+(G.avatar===i?"sel":"")+'" onclick="setAvatar('+i+')">'+a+'</button>').join("") + "</div>"
     + '<div class="dlgbtns"><button onclick="showMatchRecords()">'
     + tr("취소", "Cancel") + "</button>"
     + '<button class="primary" onclick="deleteRecords('
@@ -3686,6 +3682,10 @@ function showSettings() {
     + '<div class="joinrow"><input type="text" id="playerNameInput" maxlength="10" placeholder="'
     + tr("한글 5자·영문 10자", "5 Korean / 10 English chars") + '" value="' + cleanMyName(G.playerName)
     + '" oninput="setPlayerName(this.value)"></div>'
+    + '<div class="secttl">' + tr("🆔 내 고유번호 (다른 기기에 넣으면 같은 사람)", "🆔 My ID (enter on other device)") + "</div>"
+    + '<div class="joinrow"><input type="text" id="playerIdInput" maxlength="12" value="' + myPlayerId() + '" onchange="setPlayerId(this.value)"></div>'
+    + '<div class="secttl">' + tr("🙂 내 아이콘", "🙂 My Icon") + "</div>"
+    + '<div class="chiprow">' + AVATARS.map((a,i)=>'<button class="'+(G.avatar===i?"sel":"")+'" onclick="setAvatar('+i+')">'+a+'</button>').join("") + "</div>"
     + '<div class="dlgbtns"><button onclick="showMatchRecords()">'
     + tr("🏆 대전 기록 보기", "🏆 View Match Records") + "</button></div>"
     + '<div class="secttl">' + tr("⏱ 공격 제한시간", "⏱ Move Time Limit") + (G.online && !G.isHost ? tr(" (방장 설정)", " (host setting)") : "") + "</div>"
@@ -4014,7 +4014,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.61";
+const GAME_VERSION = "3.2.62";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

@@ -2141,6 +2141,7 @@ function onOnlineMessage(msg) {
     // [상세주석] 재전송된 같은 요청으로 창이 겹쳐 뜨지 않게 한다
     if (G.undoReqShown) return;
     G.undoReqShown = true;
+    sheetKind = "";
     speakVoiceAlert("상대가 무르기를 요청했어요", "Your opponent requested an undo");
     openSheet("<h2>" + tr("무르기 요청", "Undo Request") + "</h2>"
       + '<div class="note">' + tr("상대가 방금 둔 수를 무르려고 해요. 승인할까요?",
@@ -3406,8 +3407,7 @@ function openSheet(html) {
   const btnRows = $("sheet").querySelectorAll(".dlgbtns");
   if (btnRows.length) btnRows[btnRows.length - 1].classList.add("sticky-ok");
   $("overlay").classList.add("open");
-  $("sheet").scrollTop = keepScroll;
-  if (sheetKind === "settings" && !wasOpen) $("sheet").scrollTop = settingsScrollTop;
+  $("sheet").scrollTop = sheetKind === "settings" ? (wasOpen ? keepScroll : settingsScrollTop) : 0;
 }
 // [상세주석] 선택 창을 닫는다
 let sheetKind = "", settingsScrollTop = Number(localStorage.getItem("settingsScroll") || 0);
@@ -4018,7 +4018,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.72";
+const GAME_VERSION = "3.2.73";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

@@ -1799,6 +1799,8 @@ function onTurnTimeout() {
   if (G.moveCount === 0) {
     toast(tr("첫수를 두지 않아 멈춤으로 바꿨어요", "Paused — no first move yet"));
     pauseGame();
+    G.pauseRemaining = G.timeLimitSec * 1000;
+    updateUI();
     if (G.online && !G.applyingRemote) sendSync("PAUSE");
     return;
   }
@@ -3909,7 +3911,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.38";
+const GAME_VERSION = "3.2.39";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

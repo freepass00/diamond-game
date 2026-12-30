@@ -3086,7 +3086,7 @@ function drawBadges(g) {
       const px = -dy / len, py = dx / len;
       ctx.font = "bold " + (sp * 0.44) + "px sans-serif";
       ctx.fillStyle = "#3a2c1c";
-      ctx.fillText(badgeName, bx + px * sp * 1.15 - dx / len * sp * 0.55, by + py * sp * 1.15 - dy / len * sp * 0.55);
+      ctx.fillText(badgeName, bx + dx / len * sp * 1.25, by + dy / len * sp * 1.25);
     }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnGoal) {
@@ -4024,7 +4024,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.78";
+const GAME_VERSION = "3.2.79";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

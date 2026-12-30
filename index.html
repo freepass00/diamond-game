@@ -3085,23 +3085,28 @@ function drawBadges(g) {
       ctx.fillStyle = "#ff8c00";
       ctx.fillText("▼", bx, by - rad - sp * 0.34);
     }
-    // 진영 옆에 참가자 아이콘과 이름
-    for (const c of [RED, BLUE, YELLOW]) {
-      if (name !== startCamp(c)) continue;
-      const isMe = G.online ? c === G.myColor : (G.vsAi ? c !== G.aiColor : c === RED);
-      const av = isMe ? G.avatar : G.playerAvatars[c];
-      const nm = isMe ? (cleanMyName(G.playerName) || tr("나","Me")) : G.playerNames[c];
-      if (av === undefined && !nm) continue;
-      const px = -dy / len, py = dx / len;
-      const ax = bx + px * sp * 2.1 + dx/len*sp*1.15, ay = by + py * sp * 2.1 + dy/len*sp*1.15;
-      ctx.beginPath(); ctx.arc(ax, ay, sp*0.78, 0, Math.PI*2);
-      ctx.fillStyle="#ffffff"; ctx.fill(); ctx.strokeStyle=campColors[i]; ctx.lineWidth=sp*0.08; ctx.stroke();
-      ctx.font=(sp*1.05)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-      ctx.fillText(AVATARS[av||0], ax, ay+1);
-      if (nm) { ctx.font="bold "+(sp*0.42)+"px sans-serif"; ctx.fillStyle="#3a2c1c"; ctx.fillText(nm, ax, ay+sp*1.2); }
-    }
     ctx.restore();
   });
+  // 참가자 아이콘·이름: 판 밖, 자기 진영 꼭지점 바깥쪽에 고정
+  for (const c of [RED, BLUE, YELLOW]) {
+    const isMe = G.online ? c === G.myColor : (G.vsAi ? c !== G.aiColor : c === RED);
+    if (!isMe && !G.online) continue;
+    const av = isMe ? G.avatar : G.playerAvatars[c];
+    const nm = isMe ? (cleanMyName(G.playerName) || tr("나","Me")) : G.playerNames[c];
+    if (!isMe && av === undefined && !nm) continue;
+    const i = campNames.indexOf(startCamp(c));
+    if (i < 0) continue;
+    const tip = ptXY(campTriangles[i][0], g);
+    const dx = tip.x - g.cx, dy = tip.y - g.cy, len = Math.hypot(dx, dy) || 1;
+    let ax = tip.x + dx / len * sp * 2.9, ay = tip.y + dy / len * sp * 2.9;
+    ax = Math.max(sp*0.9, Math.min(g.w - sp*0.9, ax));
+    ay = Math.max(sp*0.9, Math.min(g.h - sp*1.5, ay));
+    ctx.beginPath(); ctx.arc(ax, ay, sp*0.78, 0, Math.PI*2);
+    ctx.fillStyle="#ffffff"; ctx.fill(); ctx.strokeStyle=campColors[i]; ctx.lineWidth=sp*0.09; ctx.stroke();
+    ctx.font=(sp*1.05)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(AVATARS[av||0], ax, ay+1);
+    if (nm) { ctx.font="bold "+(sp*0.44)+"px sans-serif"; ctx.fillStyle="#3a2c1c"; ctx.fillText(nm, ax, ay+sp*1.25); }
+  }
 }
 
 // ---------- Touch ----------
@@ -4014,7 +4019,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.63";
+const GAME_VERSION = "3.2.64";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

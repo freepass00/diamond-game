@@ -1526,6 +1526,7 @@ function pauseGame() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (G.paused || G.gameOver) return;
   G.paused = true;
+  try { speechSynthesis.cancel(); } catch (e) {}
   G.pauseStartedAt = Date.now();
   G.pauseRemaining = G.turnDeadlineAt ? Math.max(0, G.turnDeadlineAt - Date.now()) : 0;
   updateUI();
@@ -4020,7 +4021,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.65";
+const GAME_VERSION = "3.2.66";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

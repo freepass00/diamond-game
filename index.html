@@ -2669,7 +2669,7 @@ function drawPawn(x, y, rad, color) {
   // [상세주석] 원뿔 이미지 모양이면 그림으로 그리고, 아니면 아래 입체 폰 도형으로 그린다
   const pimg = G.gfxHigh ? pieceImages[color === RED ? "RED" : color === YELLOW ? "YELLOW" : "BLUE"] : null;
   if (pimg && pimg.complete && pimg.naturalWidth > 0) {
-    const iw = rad * 1.95, ih = iw * pimg.naturalHeight / pimg.naturalWidth;
+    const iw = rad * 1.85, ih = iw * pimg.naturalHeight / pimg.naturalWidth;
     ctx.drawImage(pimg, x - iw / 2, y + rad * 0.42 - ih, iw, ih);
     ctx.restore();
     return;
@@ -4024,7 +4024,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.79";
+const GAME_VERSION = "3.2.80";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

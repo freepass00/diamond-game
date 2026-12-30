@@ -648,6 +648,7 @@ function deleteRecords(opp) {
   localStorage.setItem("matchRecords", kept.join("\n"));
 }
 // [상세주석] 설정에서 내 이름을 입력할 때마다 정리해서 저장한다(최대 5자)
+function setPlayerId(v){ v=String(v||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,""); if(v){ G.playerId=v; localStorage.setItem("playerId",v);} showSettings(); }
 function setAvatar(i){ G.avatar=i; localStorage.setItem("avatar",String(i)); showSettings(); draw(); }
 function setPlayerName(v) {
   // [상세주석] 구분자를 제거하고 최대 5자로 자른 이름을 저장한다
@@ -3997,7 +3998,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.55";
+const GAME_VERSION = "3.2.56";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

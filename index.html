@@ -3669,7 +3669,7 @@ function showSettings() {
     + '<div class="chiprow">'
     + [0, 1].map(l => '<button class="' + (G.pieceStyle === l ? "sel" : "")
         + '" onclick="setPieceStyle(' + l + ')">'
-        + [tr("원뿔 폰", "Cone Pawn"), tr("유리구슬", "Marble")][l]
+        + [tr("원뿔말", "Cone"), tr("유리구슬", "Marble")][l]
         + "</button>").join("")
     + "</div>"
     + '<div class="secttl">' + tr("🎨 말 그래픽 품질", "🎨 Piece Quality") + "</div>"
@@ -3937,7 +3937,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.48";
+const GAME_VERSION = "3.2.49";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

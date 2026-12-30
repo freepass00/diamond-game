@@ -2145,7 +2145,7 @@ function onOnlineMessage(msg) {
     if (G.undoReqShown) return;
     if (G.undoAnsweredAt && Date.now() - G.undoAnsweredAt < 15000) return;
     G.undoReqShown = true;
-    sheetKind = "";
+    sheetKind = "undo";
     speakVoiceAlert("상대가 무르기를 요청했어요", "Your opponent requested an undo");
     openSheet("<h2>" + tr("무르기 요청", "Undo Request") + "</h2>"
       + '<div class="note">' + tr("상대가 방금 둔 수를 무르려고 해요. 승인할까요?",
@@ -3080,7 +3080,7 @@ function drawBadges(g) {
       const px = -dy / len, py = dx / len;
       ctx.font = "bold " + (sp * 0.44) + "px sans-serif";
       ctx.fillStyle = "#3a2c1c";
-      ctx.fillText(badgeName, bx + dx / len * sp * 1.25, by + dy / len * sp * 1.25);
+      ctx.fillText(badgeName, bx + dx / len * sp * 1.95, by + dy / len * sp * 1.95);
     }
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnGoal) {
@@ -3412,6 +3412,7 @@ function openSheet(html) {
 // [상세주석] 선택 창을 닫는다
 let sheetKind = "", settingsScrollTop = Number(localStorage.getItem("settingsScroll") || 0);
 function closeSheet() {
+  if (sheetKind === "undo" && G.undoReqShown) return;
   if (sheetKind === "settings") {
     settingsScrollTop = $("sheet").scrollTop;
     localStorage.setItem("settingsScroll", String(settingsScrollTop));
@@ -3421,7 +3422,7 @@ function closeSheet() {
 }
 $("overlay").addEventListener("click", e => {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-  if (e.target === $("overlay")) closeSheet();
+  if (e.target === $("overlay") && sheetKind !== "undo") closeSheet();
 });
 // [상세주석] `cardHtml` 관련 값/처리(card Html)
 function cardHtml(icon, title, sub, sel, onclick) {
@@ -4018,7 +4019,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.3.1";
+const GAME_VERSION = "3.3.2";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

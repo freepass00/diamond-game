@@ -181,6 +181,8 @@
   body.force-landscape .menurow button { height:34px; font-size:13px; }
   body.force-landscape #title { font-size:20px; height:26px; line-height:26px; }
   body.force-landscape #subtitle { display:none; }
+  body.force-landscape .sheet { max-height:94dvw; }
+  body.force-landscape .overlay { align-items:center; }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -4024,7 +4026,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.3.10";
+const GAME_VERSION = "3.3.11";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

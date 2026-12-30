@@ -35,13 +35,16 @@
     background: linear-gradient(#fdf8ee, #f0e8d6);
     color:#3a2c1c; display:flex; flex-direction:column;
     /* 위 표시부가 아래 판을 가리지 않게 위 여백을 바짝 줄인다 */
-    padding: calc(env(safe-area-inset-top) + 2px) 14px calc(env(safe-area-inset-bottom) + 14px);
+    padding: calc(env(safe-area-inset-top) + 2px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px);
     /* 배너 줄 수가 늘어도 전체 높이는 화면 안에 고정하고 보드 영역이 줄어들며 맞춘다 */
     height:100dvh; overflow:hidden;
     user-select:none; -webkit-user-select:none;
   }
   header { text-align:center; flex:none; position:relative; }
   /* 제목 오른쪽 언어 토글: 눈에 잘 안 띄게 약한 색상, 손가락으로 누를 최소 크기 */
+  #blogBtn { position:absolute; left:0; top:0; width:42px; height:30px; font-size:13px;
+             color:#d4c6af; background:#fcf8ee; border:1px solid #f3ecde;
+             border-radius:10px; box-shadow:none; padding:0; }
   #langBtn { position:absolute; right:0; top:0; width:42px; height:30px; font-size:13px;
              color:#d4c6af; background:#fcf8ee; border:1px solid #f3ecde;
              border-radius:10px; box-shadow:none; padding:0; }
@@ -187,6 +190,7 @@
   <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="title">다이아몬드 게임</div>
   <!-- 제목 오른쪽 한/영 토글 버튼 -->
+  <button id="blogBtn">🔗</button>
   <button id="langBtn">Eng</button>
   <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="subtitle">Chinese Checkers</div>
@@ -1758,6 +1762,8 @@ function updateCountdown() {
   }
 }
 setInterval(() => {
+  // [상세주석] 출발 진영 점선 링이 돌아가도록 주기적으로 다시 그린다
+  draw();
   checkIdleAutoPause();
   updateCountdown();
   // AI 차례인데 예약이 사라졌으면 다시 걸어 멈춘 상태로 남지 않게 한다
@@ -2933,7 +2939,8 @@ function drawBadges(g) {
     const by = tip.y + dy / len * sp * 1.42;
     const isTurnStart = !G.gameOver && name === startCamp(G.turn);
     const isTurnGoal = !G.gameOver && name === goalCamp(G.turn);
-    const rad = sp * ((isTurnStart || isTurnGoal) ? 0.62 : 0.46);
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 260);
+    const rad = sp * (isTurnStart ? 0.62 + 0.05 * pulse : isTurnGoal ? 0.62 : 0.46);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (isTurnStart) {
       // 출발은 주황 점선 링이 천천히 돌아 도착의 실선 링과 구분한다
@@ -3895,7 +3902,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.32";
+const GAME_VERSION = "3.2.36";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;
@@ -3933,6 +3940,15 @@ $("screenBtn").addEventListener("click", () => {
 });
 $("helpBtn").addEventListener("click", showHelp);
 // [상세주석] 제목 오른쪽 버튼을 누르면 한/영을 서로 바꾸고 저장한다
+// [상세주석] 제목 왼쪽 표시를 누르면 개발자 블로그 바로가기가 나타난다
+$("blogBtn").addEventListener("click", () => {
+  openSheet('<div style="text-align:center;padding:18px 0 8px">'
+    + '<a href="https://blog.naver.com/magixtech" target="_blank" rel="noopener" '
+    + 'style="color:#ffffff;text-decoration:none;background:#03c75a;padding:10px 24px;border-radius:999px;display:inline-block;font-size:17px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.25)">🔗 '
+    + tr("개발자블로그 바로가기", "Visit the developer blog") + "</a></div>"
+    + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
+    + tr("확인", "OK") + "</button></div>");
+});
 $("langBtn").addEventListener("click", () => {
   G.english = !G.english;
   localStorage.setItem("english", G.english ? "1" : "0");

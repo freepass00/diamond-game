@@ -3278,10 +3278,10 @@ function updateBanner() {
     title = tr("🌐  상대를 기다리는 중이에요", "🌐  Waiting for opponent");
     colors = ["#786e63", "#57504a"];
   } else if (G.turn === YELLOW) {
-    colors = ["#e8b020", "#b28010"];
+    colors = ["#dec06a", "#c4a44c"];
     title = "🟡  " + tr("노란 말 차례예요", "Yellow's turn");
   } else if (G.turn === RED) {
-    colors = ["#e85442", "#b3261c"];
+    colors = ["#d08a80", "#b96a5f"];
     title = G.vsAi && G.aiColor === RED
       ? "🤖  " + tr("빨간 말(AI)이 생각 중이에요", "Red (AI) is thinking…")
       : G.online
@@ -3289,7 +3289,7 @@ function updateBanner() {
                               : "⚪  " + tr("상대 차례예요", "Opponent's turn"))
       : "🔴  " + tr("빨간 말 차례예요", "Red's turn");
   } else {
-    colors = ["#4275e8", "#1f47b3"];
+    colors = ["#8aa3cc", "#6d87b3"];
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.vsAi && G.aiColor === BLUE) title = "🤖  " + tr("파란 말(AI)이 생각 중이에요", "Blue (AI) is thinking…");
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
@@ -4023,7 +4023,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.3.6";
+const GAME_VERSION = "3.3.7";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

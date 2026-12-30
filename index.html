@@ -1476,6 +1476,8 @@ function resumeGame() {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.paused) return;
   G.paused = false;
+  // [상세주석] 시작하면 내 색(한 폰 대전은 먼저 두는 색)이 가장 아래로 오게 판을 돌린다
+  animateRotationTo(0, false);
   G.lastActivityAt = Date.now();
   G.idleWarned = false;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -3935,7 +3937,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.47";
+const GAME_VERSION = "3.2.48";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

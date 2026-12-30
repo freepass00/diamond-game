@@ -2785,11 +2785,7 @@ function draw() {
     tri.forEach((p, j) => {
       let pt = ptXY(p, g);
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-      if (j === 0) {
-        const dx = pt.x - g.cx, dy = pt.y - g.cy, len = Math.hypot(dx, dy);
-        pt = {x: pt.x + dx / len * sp * 0.55, y: pt.y + dy / len * sp * 0.55};
-        ctx.moveTo(pt.x, pt.y);
-      } else ctx.lineTo(pt.x, pt.y);
+      if (j === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
     });
     ctx.closePath();
     ctx.fillStyle = campColors[i]; ctx.fill();
@@ -4022,7 +4018,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.82";
+const GAME_VERSION = "3.2.83";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

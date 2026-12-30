@@ -512,6 +512,7 @@ function saveMatchRecord() {
   const old = localStorage.getItem("matchRecords") || "";
   const lines = old ? old.split("\n") : [];
   localStorage.setItem("matchRecords", [line].concat(lines.slice(0, 99)).join("\n"));
+  try { fetch("https://freepassid.mycafe24.com/diamond/records.php", {method:"POST", body:new URLSearchParams({id:myPlayerId(), line})}); } catch(e) {}
 }
 
 // [상세주석] 저장된 기록에서 상대별 총 경기·승·패를 센다(상대 이름 → [경기, 승, 패])
@@ -566,7 +567,18 @@ function currentOpponentTotalsText() {
   return rows.length ? "<br>" + rows.join("<br>") : "";
 }
 // [상세주석] 저장된 온라인 대전 기록과 승패 합계를 창에 보여준다
-function showMatchRecords() {
+function syncServerRecords(done) {
+  fetch("https://freepassid.mycafe24.com/diamond/records.php?id=" + encodeURIComponent(myPlayerId()))
+    .then(r => r.text()).then(t => {
+      const server = t ? t.split("\n").filter(Boolean) : [];
+      const local = (localStorage.getItem("matchRecords") || "").split("\n").filter(Boolean);
+      const merged = [...new Set(server.concat(local))].sort().reverse().slice(0,100);
+      localStorage.setItem("matchRecords", merged.join("\n"));
+      if (done) done();
+    }).catch(() => { if (done) done(); });
+}
+function showMatchRecords() { syncServerRecords(() => showMatchRecordsLocal()); }
+function showMatchRecordsLocal() {
   // [상세주석] 저장된 기록 문자열을 불러온다
   const old = localStorage.getItem("matchRecords") || "";
   // [상세주석] 기록이 없으면 안내 문구를 보여준다
@@ -3998,7 +4010,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "3.2.56";
+const GAME_VERSION = "3.2.57";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

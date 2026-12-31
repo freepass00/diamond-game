@@ -39,7 +39,7 @@
   html, body { margin:0; padding:0; height:100%; overscroll-behavior:none; }
   /* [상세주석] 아래 CSS 규칙: body 요소의 모양/배치를 정한다. */
   body {
-    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-family: Roboto, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; /* 앱 기본 글씨체와 맞춤 */
     background: linear-gradient(#fdf8ee, #f0e8d6);
     color:#3a2c1c; display:flex; flex-direction:column;
     /* 위 표시부가 아래 판을 가리지 않게 위 여백을 바짝 줄인다 */
@@ -57,7 +57,7 @@
              color:#d4c6af; background:#fcf8ee; border:1px solid #f3ecde;
              border-radius:10px; box-shadow:none; padding:0; }
   .titlebox { flex:1; text-align:center; min-width:0; }
-  #title { font-size:25px; font-weight:800; color:#5c3312; white-space:nowrap;
+  #title { font-size:25px; font-weight:700; color:#5c3312; white-space:nowrap;
            text-shadow:1px 2px 2px rgba(161,110,41,.45); height:34px; line-height:34px; }
   #subtitle { font-family:Georgia, serif; font-style:italic; font-size:13px; height:18px; line-height:18px;
               margin-top:0; letter-spacing:2px; color:rgba(110,92,69,.65); white-space:nowrap; }
@@ -79,10 +79,10 @@
   /* 큰 글씨 차례 안내: 항상 한 줄 고정 높이. 좁은 화면에서는 글자가 조금 작아지고, 그래도 넘치면 말줄임한다. */
   /* 제한시간 10초 미만 카운트다운: 제목(25px)의 3배, 옅은 노랑 반투명, 7세그먼트 느낌 고정폭 굵은 글씨 */
   #countdown { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:75px; line-height:1;
-               font-family:"Courier New", monospace; font-weight:900; letter-spacing:-4px;
+               font-family:Roboto, monospace; font-weight:700; letter-spacing:-4px; /* 앱 카운트다운 글씨체(MONOSPACE 굵게)와 맞춤 */
                color:rgba(255,241,160,.75); text-shadow:0 0 3px rgba(214,164,32,.72);
                pointer-events:none; display:none; z-index:0; text-align:left; }
-  #bannerTitle { position:relative; z-index:1; height:20px; line-height:20px; font-size:clamp(15px,4.8vw,18px); font-weight:800;
+  #bannerTitle { position:relative; z-index:1; height:20px; line-height:20px; font-size:clamp(15px,4.8vw,18px); font-weight:700;
                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 작은 정보 그리드: 1행 모드/도착, 2행 [제한]·이동·경과/승률, 3행 [방번호]·색별 이름/무르기.
      두 열 너비를 같게, 행 높이를 고정하고 칸 간격을 바짝 줄여 내용이 없어도
@@ -1850,10 +1850,10 @@ function updateCountdown() {
   const el = $("countdown");
   // 카운트다운 숫자 단계: 10초 미만 가장 크고 진하게, 15초 미만 기존 크기·색상, 그 외 제한시간 있을 때 작고 흐리게
   const setTier = (remainMs) => {
-    // 세 단계 모두 같은 왼쪽 기준점(left:10px)에서 시작한다. 3단계 큰 숫자는 글자 여백이 커져 앞쪽으로 치우쳐 보이므로 오른쪽으로 8px 보정해 왼쪽 끝을 1·2단계와 맞춘다
-    if (remainMs < 10000) { el.style.fontSize = "100px"; el.style.transform = "translate(8px, calc(-50% - 16px))"; el.style.color = "rgba(255,236,130,.68)"; el.style.textShadow = "0 0 5px rgba(200,140,10,.62)"; }
-    else if (remainMs < 15000) { el.style.fontSize = "75px"; el.style.transform = "translateY(-50%)"; el.style.color = "rgba(255,241,160,.75)"; el.style.textShadow = "0 0 3px rgba(214,164,32,.72)"; }
-    else { el.style.fontSize = "60px"; el.style.transform = "translateY(-50%)"; el.style.color = "rgba(255,241,160,.50)"; el.style.textShadow = "0 0 2px rgba(214,164,32,.46)"; }
+    // 세 단계 모두 같은 왼쪽 기준점(left:10px)에서 시작한다. 3단계 큰 숫자는 오른쪽으로 20px(기준 보정 8px+뒤쪽 3mm 약 12px) 옮겨 1·2단계보다 뒤쪽에 표시하고 더 진하게 한다
+    if (remainMs < 10000) { el.style.fontSize = "100px"; el.style.transform = "translate(20px, calc(-50% + 5px))"; el.style.color = "rgba(255,236,130,.85)"; el.style.textShadow = "0 0 5px rgba(200,140,10,.78)"; }
+    else if (remainMs < 15000) { el.style.fontSize = "75px"; el.style.transform = "translateY(calc(-50% + 4px))"; el.style.color = "rgba(255,241,160,.75)"; el.style.textShadow = "0 0 3px rgba(214,164,32,.72)"; }
+    else { el.style.fontSize = "60px"; el.style.transform = "translateY(calc(-50% + 3px))"; el.style.color = "rgba(255,241,160,.50)"; el.style.textShadow = "0 0 2px rgba(214,164,32,.46)"; }
   };
   const idleSec = idleCounterSec();
   if (idleSec >= 0) {
@@ -4124,7 +4124,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.16";
+const GAME_VERSION = "4.0.18";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

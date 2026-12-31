@@ -118,18 +118,23 @@
            background:rgba(0,0,0,.78); color:#fff; padding:10px 18px; border-radius:20px;
            font-size:15px; font-weight:600; opacity:0; transition:opacity .25s;
            pointer-events:none; white-space:nowrap; z-index:50; }
+  /* 창은 화면 위쪽에 붙인다: 아래 붙이면 키보드가 입력칸·확인 버튼을 가린다(4.0.22) */
   .overlay { position:fixed; inset:0; background:rgba(40,30,18,.45); z-index:40;
-             display:none; align-items:flex-end; justify-content:center; }
+             display:none; align-items:flex-start; justify-content:center;
+             padding:10px 8px; box-sizing:border-box; }
   .overlay.open { display:flex; }
-  .sheet { background:#fffaf0; width:100%; max-width:560px; max-height:94dvh; overflow:auto;
-           border-radius:20px 20px 0 0; padding:18px 16px calc(env(safe-area-inset-bottom) + 96px); }
+  /* 창 높이는 키보드를 뺀 보이는 화면(--vvh) 안에 들어오게 제한하고 안쪽만 스크롤한다 */
+  .sheet { background:#fffaf0; width:100%; max-width:560px; overflow:auto;
+           max-height:calc(var(--vvh, 100dvh) - 20px);
+           border-radius:20px; padding:18px 16px calc(env(safe-area-inset-bottom) + 96px); }
   .sheet h2 { margin:0 0 12px; font-size:18px; text-align:center; }
   /* 설정 창: 오른쪽 위 닫기(✕)는 스크롤해도 위에 붙어 있는다 */
   .sheet-x { position:sticky; top:0; float:right; width:40px; height:40px; margin:-8px -6px 0 0;
              border:none; background:transparent; font-size:20px; font-weight:800; color:#968264; cursor:pointer; }
   /* 설정 창: 아래 OK 막대는 스크롤 위치와 상관없이 항상 아래에 붙어 보인다 */
   /* 확인·취소 막대는 앱처럼 화면 맨 아래에 고정한다(창 중간에 떠 보이지 않게) */
-  .sticky-ok { position:fixed; left:50%; transform:translateX(-50%); bottom:0; width:min(560px,100%);
+  /* 확인 막대는 키보드 높이(--kb)만큼 올려 키보드 위에 보이게 한다 */
+  .sticky-ok { position:fixed; left:50%; transform:translateX(-50%); bottom:var(--kb, 0px); width:min(560px,100%);
                margin:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px); z-index:41;
                background:rgba(250,243,228,.55); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); border-top:1px solid rgba(225,210,180,.7); }
   /* 확인 버튼은 선택 버튼의 노란색과 구분되게 옅은 연두색으로, 너무 튀지 않게 */
@@ -189,8 +194,8 @@
   body.force-landscape .menurow button { height:34px; font-size:13px; }
   body.force-landscape #title { font-size:20px; height:26px; line-height:26px; }
   body.force-landscape #subtitle { display:none; }
-  body.force-landscape .sheet { max-height:94dvw; }
-  body.force-landscape .overlay { align-items:center; }
+  body.force-landscape .sheet { max-height:min(94dvw, calc(var(--vvh, 100dvh) - 20px)); }
+  body.force-landscape .overlay { align-items:flex-start; }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -829,8 +834,8 @@ function legalDestinations(color, from) {
       if (!holeSet.has(key(adj)) || !board.has(key(adj))) continue;
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!holeSet.has(key(land)) || board.has(key(land)) || visited.has(key(land))) continue;
-      // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-      out.add(key(land));
+      // [상세주석] 다른 진영 앞줄보다 안쪽(17개 추가 칸 너머 포함)은 최종 도착지로 표시하지 않는다. 지나가기(연쇄 점프)는 계속 허용한다(앱과 동일, 4.0.23)
+      if (allowedFinal(color, land) || extras.has(key(land))) out.add(key(land));
       const v2 = new Set(visited); v2.add(key(land));
       stack.push([land, v2]);
     }
@@ -3599,6 +3604,28 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- Sheets ----------
+// [상세주석] 키보드가 올라오면 보이는 화면 높이와 키보드 높이를 CSS 변수로 넘겨
+// [상세주석] 창 높이 제한과 확인 막대 위치가 키보드를 피하게 한다(4.0.22)
+function fitSheetToKeyboard() {
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : window.innerHeight;
+  const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty("--vvh", h + "px");
+  document.documentElement.style.setProperty("--kb", kb + "px");
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitSheetToKeyboard);
+  window.visualViewport.addEventListener("scroll", fitSheetToKeyboard);
+}
+window.addEventListener("resize", fitSheetToKeyboard);
+fitSheetToKeyboard();
+// [상세주석] 입력칸을 누르면 키보드가 올라온 뒤 입력칸이 보이게 창 안쪽을 스크롤한다
+document.addEventListener("focusin", e => {
+  if (e.target && (e.target.tagName === "INPUT")) {
+    setTimeout(() => { fitSheetToKeyboard();
+      e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 300);
+  }
+});
 // [상세주석] 아래에서 올라오는 선택 창(시트)을 연다
 function openSheet(html) {
   // [상세주석] 창이 이미 열려 있는 상태에서 다시 그릴 때(설정 항목을 눌렀을 때)는
@@ -4250,7 +4277,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.21";
+const GAME_VERSION = "4.0.23";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

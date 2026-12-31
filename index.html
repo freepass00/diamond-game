@@ -80,7 +80,8 @@
   /* 제한시간 10초 미만 카운트다운: 제목(25px)의 3배, 옅은 노랑 반투명, 7세그먼트 느낌 고정폭 굵은 글씨 */
   #countdown { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:75px; line-height:1;
                font-family:Roboto, monospace; font-weight:700; letter-spacing:-4px; /* 앱 카운트다운 글씨체(MONOSPACE 굵게)와 맞춤 */
-               color:rgba(255,241,160,.75); text-shadow:0 0 3px rgba(214,164,32,.72);
+               color:rgba(255,241,160,.75); -webkit-text-stroke:3px rgba(46,32,21,.80); paint-order:stroke fill;
+               text-shadow:0 0 3px rgba(46,32,21,.55); /* 진한 갈색 테두리로 어떤 차례 바탕색에서도 숫자가 보이게 한다 */
                pointer-events:none; display:none; z-index:0; text-align:left; }
   #bannerTitle { position:relative; z-index:1; height:20px; line-height:20px; font-size:clamp(15px,4.8vw,18px); font-weight:700;
                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -309,6 +310,10 @@ const G = {
   playerNames: {},
   // [상세주석] 온라인 상대 입장 음성을 이미 낸 색상 기록(같은 상대는 한 번만, 재동기화 중복 방지)
   joinVoiceSpoken: {},
+  // [상세주석] 온라인 상대 재연결 음성을 마지막으로 낸 시각(색상별, 반복 재연결 안내 방지)
+  reconnectVoiceAt: {},
+  // [상세주석] 방장이 알리는 최근 재연결 사건(색상:시각)과 이미 처리한 사건(다른 참가자 화면 안내용)
+  reconnectEvent: "", seenReconnectEvent: "",
   // [상세주석] 온라인에서 내 색상이 확정됐는지 여부(방장은 처음부터 확정, 참가자는 방장 배정을 받아야 확정)
   onlineColorAssigned: false,
   // [상세주석] 이번 온라인 게임의 대전 기록을 이미 저장했는지 여부(중복 저장 방지)
@@ -960,14 +965,22 @@ function undo() {
       // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
       return;
     }
+    // [상세주석] 무르기 요청마다 번호를 붙여 재전송이 중복 처리되지 않게 한다(4.0.27)
     G.undoPending = true;
-    sendSync("UNDO_REQ");
-    // [상세주석] 요청이 중간에 사라질 수 있어 답이 올 때까지 2초마다 다시 보낸다(최대 30초)
+    G.undoPendingId = Date.now().toString(36) + Math.floor(Math.random()*1e6).toString(36);
+    sendSync("UNDO_REQ", G.undoPendingId);
+    // [상세주석] 같은 번호로 2초마다 다시 보내고, 30초 답이 없으면 자동 취소해 양쪽에 알린다
     clearInterval(G.undoReqTimer);
     let undoReqTries = 0;
     G.undoReqTimer = setInterval(() => {
-      if (++undoReqTries > 15 || !G.online) { clearInterval(G.undoReqTimer); return; }
-      sendSync("UNDO_REQ");
+      if (!G.online || !G.undoPending) { clearInterval(G.undoReqTimer); return; }
+      if (++undoReqTries > 15) {
+        clearInterval(G.undoReqTimer); G.undoPending = false;
+        sendSync("UNDO_CANCEL", G.undoPendingId); G.undoPendingId = "";
+        toast(tr("답이 없어 무르기 요청을 취소했어요", "No answer — undo request cancelled"));
+        return;
+      }
+      sendSync("UNDO_REQ", G.undoPendingId);
     }, 2000);
     toast(tr("상대에게 무르기 승인을 요청했어요", "Undo approval requested"));
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
@@ -990,15 +1003,16 @@ function undo() {
 // [상세주석] 상대 무르기 요청을 승인한다는 신호를 보낸다
 function approveUndo() {
   G.undoReqShown = false; G.undoAnsweredAt = Date.now(); closeSheet();
+  const id = G.undoReqId || "";
   // [상세주석] 창이 뜨는 사이 내가 이미 뒀으면 무를 수 없으므로 거절로 보낸다
   if (G.lastMover === G.myColor || G.turn !== G.myColor) {
     toast(tr("이미 두어서 무를 수 없어요", "Already moved, undo is not possible"));
-    sendSync("UNDO_NO"); return;
+    G.undoAnsweredId = id; G.undoAnsweredResult = "UNDO_NO"; sendSync("UNDO_NO", id); return;
   }
-  sendSync("UNDO_OK");
+  G.undoAnsweredId = id; G.undoAnsweredResult = "UNDO_OK"; sendSync("UNDO_OK", id);
 }
 // [상세주석] 상대 무르기 요청을 거절한다는 신호를 보낸다
-function declineUndo() { G.undoReqShown = false; G.undoAnsweredAt = Date.now(); closeSheet(); sendSync("UNDO_NO"); }
+function declineUndo() { G.undoReqShown = false; G.undoAnsweredAt = Date.now(); closeSheet(); G.undoAnsweredId = G.undoReqId || ""; G.undoAnsweredResult = "UNDO_NO"; sendSync("UNDO_NO", G.undoReqId || ""); }
 // [상세주석] 보드 칸을 눌렀을 때 선택/이동/힌트 표시를 처리한다
 function onTap(p) {
   if (!G.voiceImportantUntil || Date.now() > G.voiceImportantUntil) { try { speechSynthesis.cancel(); } catch (e) {} }
@@ -1389,18 +1403,29 @@ function winRateCellHtml(percents) {
     : [percents[RED] + "%", percents[BLUE] + "%",
      G.threePlayer ? percents[YELLOW] + "%" : "—"]);
 }
-// [상세주석] 색상별 승률 추정치(퍼센트)를 색상 번호로 찾을 수 있게 돌려준다(모든 모드 공통)
+// [상세주석] 색상별 승률 추정치(퍼센트)를 색상 번호로 찾을 수 있게 돌려준다(모든 모드 공통). 남은수 기준으로 계산해 남은수가 적은 쪽이 높게 나온다
 function progressPercents() {
   // [상세주석] 참가 색상 목록(3인이면 노랑 포함)
   const activeColors = G.fourPlayer ? [RED, BLUE, YELLOW, GREEN] : G.threePlayer ? [RED, BLUE, YELLOW] : [RED, BLUE];
-  // [상세주석] 색상별 강도는 기존 AI 평가(evaluateColor)를 재사용한다
-  const scores = activeColors.map(c => evaluateColor(c));
-  // [상세주석] 소프트맥스 온도: 초반은 완만하게, 진행될수록 또렷하게
-  const T = Math.max(140, 420 - G.moveCount * 2);
-  // [상세주석] 가장 높은 점수를 빼서 지수 계산이 넘치지 않게 한다
-  const maxScore = Math.max(...scores);
-  // [상세주석] 색상별 소프트맥스 가중치
-  const weights = scores.map(v => Math.exp((v - maxScore) / T));
+  // [상세주석] 게임이 끝났으면 승자 100%, 나머지는 0%로 표시한다
+  if (G.gameOver && G.winnerColor) {
+    // [상세주석] 색상 번호를 인덱스로 쓰는 승률 배열
+    const done = [];
+    // [상세주석] 승자 색상만 100%로 채운다
+    activeColors.forEach(c => { done[c] = c === G.winnerColor ? 100 : 0; });
+    // [상세주석] 종료 승률을 돌려준다
+    return done;
+  }
+  // [상세주석] 색상별 남은수(전체 말 기준 최소 남은 수 추정)
+  const rems = activeColors.map(c => remainingMoves(c));
+  // [상세주석] 차례인 쪽은 반 수만큼 유리하게 봐서 남은수가 같으면 조금 높게 나온다
+  const eff = activeColors.map((c, i) => rems[i] - (c === G.turn ? 0.5 : 0));
+  // [상세주석] 소프트맥스 온도: 남은수가 클 때는 완만하게(시작 배치는 거의 균등), 종료 구간에서는 남은수 1수 차이도 또렷하게 반영한다
+  const T = Math.min(35, Math.max(2.5, Math.min(...rems) * 0.35));
+  // [상세주석] 가장 적은 유효 남은수를 빼서 지수 계산이 넘치지 않게 한다
+  const minEff = Math.min(...eff);
+  // [상세주석] 색상별 소프트맥스 가중치(남은수가 적을수록 크다)
+  const weights = eff.map(v => Math.exp(-(v - minEff) / T));
   // [상세주석] 가중치 합
   const total = weights.reduce((a, b) => a + b, 0);
   // [상세주석] 정확한 백분율 값들
@@ -1908,26 +1933,34 @@ function speakWinnerVoice(color) {
                   enColor + ", congratulations! You win!");
 }
 // [상세주석] 온라인 상대가 입장하면 그 사람 이름을 불러 입장했다고 음성으로 안내한다(음성알림 켜졌을 때만, 같은 상대는 한 번만)
-function speakOpponentJoinedVoice(color) {
+function speakOpponentJoinedVoice(color, reconnected) {
   // [상세주석] 온라인이 아니거나 유효하지 않은 색상이거나 내 색상이면 안내하지 않는다
   if (!G.online || color < RED || color > GREEN || color === G.myColor) return;
-  // [상세주석] 같은 상대(같은 색상)에 대해 이미 안내했으면 재동기화·반복 메시지로 다시 말하지 않는다
-  if (G.joinVoiceSpoken[color]) return;
-  // [상세주석] 음성알림이 꺼져 있을 때 입장했으면 나중에 켜도 뒤늦게 말하지 않게 먼저 안내한 것으로 표시한다
-  G.joinVoiceSpoken[color] = true;
+  // [상세주석] 재입장(재연결)은 처음 입장과 구분해 안내하되, 짧은 시간에 반복되면 한 번만 말한다(4.0.28)
+  if (reconnected) {
+    const now = Date.now();
+    if (now - (G.reconnectVoiceAt[color] || 0) < 20000) return;
+    G.reconnectVoiceAt[color] = now;
+    G.joinVoiceSpoken[color] = true;
+  } else {
+    // [상세주석] 같은 상대(같은 색상)에 대해 이미 안내했으면 재동기화·반복 메시지로 다시 말하지 않는다
+    if (G.joinVoiceSpoken[color]) return;
+    // [상세주석] 음성알림이 꺼져 있을 때 입장했으면 나중에 켜도 뒤늦게 말하지 않게 먼저 안내한 것으로 표시한다
+    G.joinVoiceSpoken[color] = true;
+  }
   // [상세주석] 그 색상 상대의 등록된 이름을 찾는다
   const personName = cleanName(G.playerNames[color]);
   // [상세주석] 이름이 있으면 이름을 불러 입장했다고 안내한다
   if (personName) {
-    speakVoiceAlert(personName + "님이 입장했어요",
-                    personName + " has joined");
+    speakVoiceAlert(personName + (reconnected ? "님이 다시 연결됐어요" : "님이 입장했어요"),
+                    personName + (reconnected ? " has reconnected" : " has joined"));
     return;
   }
   // [상세주석] 이름이 없으면 색 이름으로 대신해 입장했다고 안내한다
   const koColor = color === RED ? "빨간색" : color === GREEN ? "초록색" : color === BLUE ? "파란색" : "노란색";
   const enColor = color === RED ? "Red" : color === GREEN ? "Green" : color === BLUE ? "Blue" : "Yellow";
-  speakVoiceAlert(koColor + " 상대가 입장했어요",
-                  enColor + " has joined");
+  speakVoiceAlert(koColor + (reconnected ? " 상대가 다시 연결됐어요" : " 상대가 입장했어요"),
+                  enColor + (reconnected ? " has reconnected" : " has joined"));
 }
 // [상세주석] 참가 현황(입장한 색상 글자)에 들어 있는 상대들을 확인해 새로 입장한 상대만 음성으로 안내한다
 function announceJoinedOpponentsVoice() {
@@ -1938,8 +1971,12 @@ function announceJoinedOpponentsVoice() {
   // [상세주석] 빨강·파랑·노랑 순서로 입장 여부를 확인한다
   for (const c of [RED, BLUE, YELLOW, GREEN]) {
     const letter = c === RED ? "R" : c === BLUE ? "B" : c === GREEN ? "G" : "Y";
+    if (!roster.includes(letter)) continue;
+    // [상세주석] 게임이 이미 진행 중이면 참가 현황 동기화는 처음 입장이 아니라 재연결·복원이므로
+    // [상세주석] '입장했어요'로 말하지 않고 조용히 안내한 것으로 표시한다(4.0.28)
+    if (G.moveCount > 0) { G.joinVoiceSpoken[c] = true; continue; }
     // [상세주석] 입장한 상대이면 이름을 불러 안내한다(같은 상대는 함수 안에서 한 번으로 막는다)
-    if (roster.includes(letter)) speakOpponentJoinedVoice(c);
+    speakOpponentJoinedVoice(c);
   }
 }
 // [상세주석] 한 번에 5칸 이상 떨어진 곳으로 점프하면 음성으로 칭찬한다(내 말·상대 말·AI 모두)
@@ -1982,9 +2019,11 @@ function updateCountdown() {
   // 카운트다운 숫자 단계: 10초 미만 가장 크고 진하게, 15초 미만 기존 크기·색상, 그 외 제한시간 있을 때 작고 흐리게
   const setTier = (remainMs) => {
     // 세 단계 모두 같은 왼쪽 기준점(left:10px)에서 시작한다. 3단계 큰 숫자는 오른쪽으로 20px(기준 보정 8px+뒤쪽 3mm 약 12px) 옮겨 1·2단계보다 뒤쪽에 표시하고 더 진하게 한다
-    if (remainMs < 10000) { el.style.fontSize = "100px"; el.style.transform = "translate(20px, calc(-50% + 5px))"; el.style.color = "rgba(255,236,130,.85)"; el.style.textShadow = "0 0 5px rgba(200,140,10,.78)"; }
-    else if (remainMs < 15000) { el.style.fontSize = "75px"; el.style.transform = "translateY(calc(-50% + 4px))"; el.style.color = "rgba(255,241,160,.75)"; el.style.textShadow = "0 0 3px rgba(214,164,32,.72)"; }
-    else { el.style.fontSize = "60px"; el.style.transform = "translateY(calc(-50% + 3px))"; el.style.color = "rgba(255,241,160,.50)"; el.style.textShadow = "0 0 2px rgba(214,164,32,.46)"; }
+    // 숫자에 진한 갈색 테두리를 둘러 어떤 바탕색에서도 보이게 하고, 노란 말 차례일 때만 노란 바탕에 묻히지 않게 조금 더 진한 주황으로 바꾼다
+    const yellowTurn = G.turn === YELLOW;
+    if (remainMs < 10000) { el.style.fontSize = "100px"; el.style.transform = "translate(20px, calc(-50% + 5px))"; el.style.color = yellowTurn ? "rgba(255,128,0,.90)" : "rgba(255,236,130,.85)"; el.style.webkitTextStroke = "3px rgba(46,32,21,.90)"; el.style.textShadow = "0 0 5px rgba(46,32,21,.65)"; }
+    else if (remainMs < 15000) { el.style.fontSize = "75px"; el.style.transform = "translateY(calc(-50% + 4px))"; el.style.color = yellowTurn ? "rgba(255,140,0,.80)" : "rgba(255,241,160,.75)"; el.style.webkitTextStroke = "3px rgba(46,32,21,.80)"; el.style.textShadow = "0 0 3px rgba(46,32,21,.55)"; }
+    else { el.style.fontSize = "60px"; el.style.transform = "translateY(calc(-50% + 3px))"; el.style.color = yellowTurn ? "rgba(255,140,0,.55)" : "rgba(255,241,160,.50)"; el.style.webkitTextStroke = "2px rgba(46,32,21,.55)"; el.style.textShadow = "0 0 2px rgba(46,32,21,.40)"; }
   };
   const idleSec = idleCounterSec();
   if (idleSec >= 0) {
@@ -2090,9 +2129,9 @@ function startOnline(host) {
   G.online = true; G.isHost = host;
   G.guestColors = {};
   // [상세주석] 이전 상대 이름들을 비우고 기록 저장 여부를 초기화한다
-  G.playerNames = {}; G.recordSaved = false;
+  G.playerNames = {}; G.playerIds = {}; G.recordSaved = false;
   // [상세주석] 새 온라인 방에서는 상대 입장 음성 기록도 비워 이번 방 상대는 다시 한 번씩 안내한다
-  G.joinVoiceSpoken = {};
+  G.joinVoiceSpoken = {}; G.reconnectVoiceAt = {}; G.reconnectEvent = ""; G.seenReconnectEvent = "";
   // [상세주석] 방장은 내 색상이 처음부터 확정이고, 참가자는 방장의 색상 배정을 받을 때까지 미확정이다
   G.onlineColorAssigned = host;
   G.rosterJoined = host ? "R" : "";
@@ -2205,7 +2244,7 @@ setInterval(saveOnlineSession, 2000);
 document.addEventListener("pointerdown", () => { if (!G.voiceImportantUntil || Date.now() > G.voiceImportantUntil) { try { speechSynthesis.cancel(); } catch (e) {} } }, true);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveOnlineSession(); });
 // [상세주석] 현재 상태를 온라인 상대에게 보낸다(상태 문자열 조립)
-function sendSync(type) {
+function sendSync(type, undoId) {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (!G.mqtt) return;
   const remainMs = G.paused ? G.pauseRemaining
@@ -2220,7 +2259,7 @@ function sendSync(type) {
                   G.paused ? 1 : 0, G.started ? 1 : 0, Math.round(remainMs), G.lastMover || 0, G.showHints ? 1 : 0, Math.max(0, Date.now() - G.gameStartedAt)]
                   // [상세주석] 이름 정보는 기존 필드 뒤에 추가해 구버전과 충돌하지 않게 한다
                   // [상세주석] 선공 색상은 이름 필드 뒤 맨 끝(인덱스 24)에 붙이며 구버전은 무시한다
-                  .concat(namesFields()).concat([G.firstColor, GAME_VERSION]).join("~"));
+                  .concat(namesFields()).concat([G.firstColor, GAME_VERSION, undoId || "", G.reconnectEvent || ""]).join("~"));
 }
 setInterval(() => {
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -2267,6 +2306,17 @@ function onOnlineMessage(msg) {
   if (f[1] === "HELLO") {
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.isHost) {
+      // [상세주석] 고유번호가 이미 아는 상대와 같으면 처음 입장이 아니라 재입장으로 본다(4.0.28)
+      const helloPlayerId = f[5] || "";
+      let knownColor = 0;
+      if (helloPlayerId) for (const c of [RED, BLUE, YELLOW, GREEN])
+        if (G.playerIds[c] === helloPlayerId) knownColor = c;
+      const reconnected = knownColor !== 0 || (f[0] in G.guestColors && G.moveCount > 0);
+      if (knownColor !== 0 && !(f[0] in G.guestColors)) {
+        // [상세주석] 튕겼다 돌아온 같은 사람에게 원래 색상을 그대로 돌려주고 옛 기기 기록은 지운다
+        for (const k of Object.keys(G.guestColors)) if (G.guestColors[k] === knownColor) delete G.guestColors[k];
+        G.guestColors[f[0]] = knownColor;
+      }
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (!(f[0] in G.guestColors)) {
         // [상세주석] 참가자가 고른 희망 색상(없으면 0=자동, 구버전도 자동)
@@ -2290,8 +2340,9 @@ function onOnlineMessage(msg) {
           }
         }
       }
-      // [상세주석] 참가자 이름을 배정된 색상에 저장한다
+      // [상세주석] 참가자 이름과 고유번호를 배정된 색상에 저장한다(재입장 구분용)
       if (cleanName(f[2])) G.playerNames[G.guestColors[f[0]]] = cleanName(f[2]);
+      if (helloPlayerId && G.guestColors[f[0]]) G.playerIds[G.guestColors[f[0]]] = helloPlayerId;
       // [상세주석] 참가 현황 문자열은 실제 색상 글자로 만든다
       G.rosterJoined = (G.myColor === RED ? "R" : G.myColor === BLUE ? "B" : G.myColor === GREEN ? "G" : "Y")
         + (Object.values(G.guestColors).includes(BLUE) ? "B" : "")
@@ -2302,26 +2353,39 @@ function onOnlineMessage(msg) {
       G.waitingOpponent = Object.keys(G.guestColors).length < needed;
       notePeerVersion(f[4] || "");
       G.pendingAssign = f[0] + ":" + G.guestColors[f[0]];
+      // [상세주석] 재입장이면 다른 참가자 화면에도 '다시 연결됐어요'로 알리도록 사건을 동기화에 싣는다
+      if (reconnected && G.guestColors[f[0]]) G.reconnectEvent = G.guestColors[f[0]] + ":" + Date.now();
       sendSync("CONFIG");
       G.pendingAssign = "";
-      toast(G.waitingOpponent
+      toast(reconnected
+        ? tr("상대가 다시 연결됐어요", "Opponent reconnected")
+        : G.waitingOpponent
         ? tr("참가했어요. 남은 사람을 기다려요", "Joined. Waiting for the rest")
         : tr("상대가 참가했어요", "Opponent joined"));
-      // [상세주석] 방장은 참가자 이름을 저장한 뒤 그 이름을 불러 입장했다고 음성으로 안내한다(같은 상대는 한 번만)
-      speakOpponentJoinedVoice(G.guestColors[f[0]]);
+      // [상세주석] 처음 입장은 '입장했어요', 고유번호가 같은 재입장은 '다시 연결됐어요'로 구분해 안내한다
+      speakOpponentJoinedVoice(G.guestColors[f[0]], reconnected);
       updateUI();
     }
     // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
+  const undoId = f.length > 28 ? f[28] : "";
   if (f[1] === "UNDO_REQ") {
-    // [상세주석] 내가 이미 둔 뒤 늦게 도착한 요청은 무를 수 없으므로 바로 거절한다
-    if (G.lastMover === G.myColor || G.turn !== G.myColor) { sendSync("UNDO_NO"); return; }
-    // [상세주석] 재전송된 같은 요청으로 창이 겹쳐 뜨지 않게 한다
+    // [상세주석] 이미 답한 같은 요청 재전송이면 같은 답만 다시 보낸다(4.0.27)
+    if (undoId && undoId === G.undoAnsweredId) { sendSync(G.undoAnsweredResult, undoId); return; }
+    if (undoId && undoId === G.undoReqId && G.undoReqShown) return;
+    // [상세주석] 판이 어긋나 있으면 요청에 실린 판 상태로 먼저 맞춘다(이동 횟수가 더 많을 때만)
+    const remoteMoves = parseInt((f[4] || "").split(";")[1], 10) || 0;
+    if (f[4] && f[4] !== encode()) {
+      if (remoteMoves < G.moveCount) return;
+      decode(f[4]); G.lastMover = parseInt(f[18], 10) || G.lastMover; updateUI();
+    }
+    // [상세주석] 다음 차례인 사람만 답한다. 차례가 아닌 나머지는 자동 거절을 보내지 않는다(3인 이상 거절 오해 방지)
+    if (G.turn !== G.myColor) return;
+    if (G.lastMover === G.myColor) { G.undoAnsweredId = undoId; G.undoAnsweredResult = "UNDO_NO"; sendSync("UNDO_NO", undoId); return; }
     if (G.undoReqShown) return;
-    if (G.undoAnsweredAt && Date.now() - G.undoAnsweredAt < 15000) return;
-    G.undoReqShown = true;
+    G.undoReqShown = true; G.undoReqId = undoId;
     sheetKind = "undo";
     speakVoiceAlert("상대가 무르기를 요청했어요", "Your opponent requested an undo");
     openSheet("<h2>" + tr("무르기 요청", "Undo Request") + "</h2>"
@@ -2330,34 +2394,46 @@ function onOnlineMessage(msg) {
       + '<div class="dlgbtns"><button onclick="declineUndo()">'
       + tr("거절", "Decline") + '</button><button class="primary" onclick="approveUndo()">'
       + tr("승인", "Approve") + "</button></div>");
-    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
-  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "UNDO_OK") {
-    if (!G.undoPending) return;
-    G.undoPending = false;
-    clearInterval(G.undoReqTimer);
-    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
+    if (!G.undoPending || (undoId && G.undoPendingId && undoId !== G.undoPendingId)) return;
+    G.undoPending = false; clearInterval(G.undoReqTimer);
     if (G.history.length && (G.undoCounts || [0,0,0,0])[G.myColor] < 5) {
+      // [상세주석] 무르기 횟수는 요청한 쪽만 오른다. 승인한 쪽은 오르지 않는다
       G.undoCounts[G.myColor]++;
-      decode(G.history.pop());
-      // [상세주석] 온라인도 지금 둔 수만 무른다. 이전 수까지 무르지 않게 기록을 비운다
-      G.history = [];
+      decode(G.history.pop()); G.history = [];
       G.lastMover = 0; G.lastFrom = null; G.lastTo = null;
       updateUI(); sendSync("STATE");
+      // [상세주석] 되돌린 판을 확인 메시지로 보내 양쪽 판이 같은지 맞춘다
+      sendSync("UNDO_DONE", undoId || G.undoPendingId);
     }
-    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
+    G.undoPendingId = "";
     return;
   }
-  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
+  if (f[1] === "UNDO_DONE") {
+    // [상세주석] 승인한 쪽: 상대가 되돌린 판으로 맞추고 횟수도 동기화한다
+    if (f[4] && f[4] !== encode()) { decode(f[4]); }
+    if (f.length > 14 && (f[14] || "").includes(",")) {
+      const uc = f[14].split(",").map(x => parseInt(x, 10) || 0);
+      G.undoCounts = [0, uc[0]||0, uc[1]||0, uc[2]||0, uc[3]||0];
+    }
+    G.history = []; G.lastMover = 0; G.lastFrom = null; G.lastTo = null; updateUI();
+    return;
+  }
   if (f[1] === "UNDO_NO") {
-    clearInterval(G.undoReqTimer);
+    if (!G.undoPending || (undoId && G.undoPendingId && undoId !== G.undoPendingId)) return;
+    G.undoPending = false; G.undoPendingId = ""; clearInterval(G.undoReqTimer);
     toast(tr("상대가 무르기를 거절했어요", "Your opponent declined the undo"));
-    // [상세주석] 현재 함수 실행을 마치고 결과(있으면)를 호출한 쪽으로 돌려준다.
     return;
   }
-  // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
+  if (f[1] === "UNDO_CANCEL") {
+    if (G.undoReqShown && (!undoId || undoId === G.undoReqId)) {
+      G.undoReqShown = false; closeSheet();
+      toast(tr("상대가 무르기 요청을 취소했어요", "Opponent cancelled the undo request"));
+    }
+    return;
+  }
   if (f.length < 8) return;
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
   if (f[1] === "SYNC") {
@@ -2464,6 +2540,11 @@ function onOnlineMessage(msg) {
   if (f.length > 27) notePeerVersion(f[27]); else if (f.length > 26) notePeerVersion(f[26]);
   // [상세주석] 이름과 참가 현황을 반영한 뒤 새로 입장한 상대가 있으면 이름을 불러 음성으로 안내한다(같은 상대는 한 번만, 재동기화 중복 방지)
   announceJoinedOpponentsVoice();
+  // [상세주석] 방장이 실어 보낸 재연결 사건이 새것이면 그 사람만 '다시 연결됐어요'로 안내한다(내 색상이면 안에서 걸러짐)
+  if (f.length > 29 && f[29] && f[29] !== G.seenReconnectEvent) {
+    G.seenReconnectEvent = f[29];
+    speakOpponentJoinedVoice(parseInt(f[29].split(":")[0], 10) || 0, true);
+  }
   // [상세주석] 선공 색상 필드(인덱스 24)가 있고 유효하면 갱신한다(구버전 메시지는 없음)
   if (f.length > 26) {
     const fc = parseInt(f[26], 10) || 0;
@@ -3462,26 +3543,32 @@ function updateBanner() {
     colors = ["#786e63", "#57504a"];
   } else if (G.turn === GREEN) {
     colors = ["#a8dcb4", "#82c793"];
-    title = "🟢  " + tr("초록 말 차례예요", "Green's turn");
+    title = G.online
+      ? colorIcon(G.turn) + "  " + (G.turn === G.myColor ? tr("내 차례예요!", "Your turn!")
+                                                        : tr("상대 차례예요", "Opponent's turn"))
+      : "🟢  " + tr("초록 말 차례예요", "Green's turn");
   } else if (G.turn === YELLOW) {
     colors = ["#eed88f", "#dfc26e"];
-    title = "🟡  " + tr("노란 말 차례예요", "Yellow's turn");
+    title = G.online
+      ? colorIcon(G.turn) + "  " + (G.turn === G.myColor ? tr("내 차례예요!", "Your turn!")
+                                                        : tr("상대 차례예요", "Opponent's turn"))
+      : "🟡  " + tr("노란 말 차례예요", "Yellow's turn");
   } else if (G.turn === RED) {
     colors = ["#e3b3ab", "#d69a90"];
     title = G.vsAi && G.aiColor === RED
       ? "🤖  " + tr("빨간 말(AI)이 생각 중이에요", "Red (AI) is thinking…")
       : G.online
-      ? (G.turn === G.myColor ? "🔴  " + tr("내 차례예요!", "Your turn!")
-                              : "⚪  " + tr("상대 차례예요", "Opponent's turn"))
+      ? colorIcon(G.turn) + "  " + (G.turn === G.myColor ? tr("내 차례예요!", "Your turn!")
+                                                        : tr("상대 차례예요", "Opponent's turn"))
       : "🔴  " + tr("빨간 말 차례예요", "Red's turn");
   } else {
     colors = ["#b3c4e0", "#97aecf"];
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
     if (G.vsAi && G.aiColor === BLUE) title = "🤖  " + tr("파란 말(AI)이 생각 중이에요", "Blue (AI) is thinking…");
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
-    else if (G.online) title = G.turn === G.myColor
-      ? "🔵  " + tr("내 차례예요!", "Your turn!")
-      : "⚪  " + tr("상대 차례예요", "Opponent's turn");
+    else if (G.online) title = colorIcon(G.turn) + "  " + (G.turn === G.myColor
+      ? tr("내 차례예요!", "Your turn!")
+      : tr("상대 차례예요", "Opponent's turn"));
     // [상세주석] 앞 조건이 아닐 때 실행하는 대안 블록이다.
     else title = "🔵  " + tr("파란 말 차례예요", "Blue's turn");
   }
@@ -3701,6 +3788,9 @@ function showMode() {
     + cardHtml("🌐", tr("온라인 3인 대전 · 같은 색 반대편", "Online 3 Players · Same Colour Across"),
         tr("말 15개 · 두 명이 방 번호로 참가", "15 pieces · two guests join with the room code"),
         cur === 1, "pickOnlineThree()")
+    + cardHtml("🌐", tr("온라인 4인 대전 · 말 10개", "Online 4 Players · 10 Pieces"),
+        tr("세 명이 방 번호로 참가 · 초록 포함", "Three guests join with the room code · with Green"),
+        cur === 10, "pickOnlineFour()")
     + cardHtml("🤖", tr("AI 대전 · 같은 색 반대편", "vs AI · Same Colour Across"),
         tr("🔴 빨강 ↔ 🔴 빨강 · 말 15개", "🔴 Red ↔ 🔴 Red · 15 pieces"),
         cur === 2, "pickMode(true,false,15)")
@@ -3727,9 +3817,6 @@ function showMode() {
         tr("🔴 빨강 · 🔵 파랑 · 🟡 노랑 · 🟢 초록 · 한 휴대폰",
            "🔴 Red · 🔵 Blue · 🟡 Yellow · 🟢 Green · one phone"),
         cur === 9, "pickMode(false,false,10,false,true)")
-    + cardHtml("🌐", tr("온라인 4인 대전 · 말 10개", "Online 4 Players · 10 Pieces"),
-        tr("세 명이 방 번호로 참가 · 초록 포함", "Three guests join with the room code · with Green"),
-        cur === 10, "pickOnlineFour()")
     + '<div class="dlgbtns"><button class="primary" onclick="closeSheet()">'
     + tr("취소", "Cancel") + "</button></div>");
   const selCard = $("sheet").querySelector(".card.sel");
@@ -4248,19 +4335,19 @@ window.addEventListener("beforeunload", e => {
 function showHelp() {
   // [상세주석] 항목별 제목·본문(한국어/영어)과 제목 색상·옅은 배경 색상
   const ko = [
-    ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n출발 진영은 주황 점선 링이 돌고, 도착 진영에는 차례 색 실선 링과 큰 깃발이 서 있습니다. 확대해서 깃발이 화면 밖이면 가장자리에 깃발과 방향 화살표가 뜹니다. 도착 표시는 반투명이라 도착한 말이 가려지지 않습니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다.\n상단 오른쪽 첫 줄 ‘남은수’는 각 색 전체 말(10·15·17개)이 목표 집에 다 들어가려면 최소 몇 수 남았는지, 현재 배치를 점프 발판으로 반영해 추정한 값입니다. 상대가 길을 막으면 실제 수는 늘어날 수 있습니다."],
+    ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n출발 진영은 주황 점선 링이 돌고, 도착 진영에는 차례 색 실선 링과 큰 깃발이 서 있습니다. 확대해서 깃발이 화면 밖이면 가장자리에 깃발과 방향 화살표가 뜹니다. 도착 표시는 반투명이라 도착한 말이 가려지지 않습니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다.\n상단 오른쪽 첫 줄 ‘남은수’는 각 색 전체 말(10·15·17개)이 목표 집에 다 들어가려면 최소 몇 수 남았는지, 현재 배치를 점프 발판으로 반영해 추정한 값입니다. 상대가 길을 막으면 실제 수는 늘어날 수 있습니다.\n둘째 줄 ‘승률’은 이 남은수를 기준으로 계산합니다. 남은수가 적은 쪽이 높게 나오고, 차례인 쪽이 조금 유리하게 반영됩니다."],
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
     ["시작과 제한시간", "대전 방식은 멈춤 상태에서만 바꿀 수 있습니다. 4인 대전은 마주 보는 진영 두 쌍을 쓰고 나머지 한 쌍은 비우며, 빨강·파랑·노랑·초록이 말 10개씩으로 시계 방향으로 차례를 돕니다. 대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다.\n▶ 시작을 눌러야 게임이 시작되고, 선공자를 음성으로 알려줍니다. 첫수를 두기 전에는 멈춤 상태에서 상단 선공 표시를 눌러 선공자를 바꿀 수 있습니다(온라인은 방장만).\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간이 있으면 왼쪽 위에 남은 초 숫자가 항상 표시됩니다. 15초 미만에서는 커지고, 10초 미만에서는 더 크고 진해집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
-    ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다."],
-    ["무르기", "한 판에 각자 5번까지 가능합니다. 지금 둔 수만 무를 수 있습니다.\n온라인은 상대가 두기 전에 요청하고, 상대가 승인해야 무를 수 있습니다. 요청은 상대에게 닿을 때까지 다시 보내며, 상대가 이미 둔 뒤에는 무를 수 없습니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
+    ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다.\n게임 중 튕겼다가 같은 고유번호로 다시 들어오면 원래 색상 그대로 이어지고, 다른 사람에게는 ‘다시 연결됐어요’라고 안내합니다."],
+    ["무르기", "한 판에 각자 5번까지 가능합니다. 지금 둔 수만 무를 수 있습니다.\n온라인은 상대가 두기 전에 요청하고, 다음 차례인 사람이 승인해야 무를 수 있습니다. 3인 이상에서는 다음 차례인 사람만 승인·거절을 정합니다. 요청은 번호를 붙여 다시 보내므로 중복 처리되지 않고, 30초 안에 답이 없으면 자동으로 취소됩니다. 승인되면 양쪽 판이 같은 상태로 맞춰집니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n고른 색의 진영이 항상 제일 아래에 옵니다. 판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."]
   ];
   const en = [
-    ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win.\n'Left' at the top right estimates, from the current layout with pieces as jump pegs, the minimum moves each colour still needs to get all its pieces (10, 15 or 17) home; blocking can make the real number larger."],
+    ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win.\n'Left' at the top right estimates, from the current layout with pieces as jump pegs, the minimum moves each colour still needs to get all its pieces (10, 15 or 17) home; blocking can make the real number larger.\n'Win' on the second row is worked out from that Left value: fewer moves left means a higher percentage, and the side to move gets a small edge."],
     ["Moving", "Tap your piece to see legal destinations in green. Side steps and chained jumps are allowed.\nJumped pieces are not captured.\nYou cannot finish inside another colour's camp beyond its first row, but you may pass through.\nIn 17-piece games, the extra pieces finish only on the front row or the extra holes."],
     ["Start and time limit", "Press ▶ Start to begin the game.\nPaused time is excluded from the elapsed time.\nWith a time limit set, the remaining seconds always show at the top left; under 15 seconds the number grows, and under 10 seconds it is larger and bolder.\nWith the time limit Off, a turn never passes on timeout. Idling over a minute warns with voice and a big counter, then pauses."],
-    ["Online play", "Share or enter a room code to join. When you join, you are told your assigned colour.\nThe time limit, hints and first player follow the host; guests cannot change them.\nThe opponent version shows beside the room code; a mismatch is announced. Both sides must use the same version."],
-    ["Undo", "Each player may undo up to 5 times per game.\nOnline, request before your opponent moves; it happens only if they approve."],
+    ["Online play", "Share or enter a room code to join. When you join, you are told your assigned colour.\nThe time limit, hints and first player follow the host; guests cannot change them.\nThe opponent version shows beside the room code; a mismatch is announced. Both sides must use the same version.\nIf you drop out mid-game and rejoin with the same player ID, you keep your colour and the others hear that you reconnected, not that you joined."],
+    ["Undo", "Each player may undo up to 5 times per game. Only the move just played can be undone.\nOnline, request before the next player moves; only the next player approves or declines (in 3+ player games the others do not answer). Requests carry a number so resends are not processed twice, and a request with no answer for 30 seconds is cancelled automatically. When approved, both boards are matched to the same state."],
     ["Screen controls", "Pinch to zoom and drag to pan. On PC, use the mouse wheel to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board."]
   ];
   // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
@@ -4277,7 +4364,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.23";
+const GAME_VERSION = "4.0.29";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

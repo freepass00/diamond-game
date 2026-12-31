@@ -119,15 +119,26 @@
            background:rgba(0,0,0,.78); color:#fff; padding:10px 18px; border-radius:20px;
            font-size:15px; font-weight:600; opacity:0; transition:opacity .25s;
            pointer-events:none; white-space:nowrap; z-index:50; }
-  /* 창은 화면 위쪽에 붙인다: 아래 붙이면 키보드가 입력칸·확인 버튼을 가린다(4.0.22) */
-  .overlay { position:fixed; inset:0; background:rgba(40,30,18,.45); z-index:40;
-             display:none; align-items:flex-start; justify-content:center;
+  /* 작은 창은 화면 세로 중앙에 두고 확인·취소 버튼은 창 안에 바로 붙인다(4.0.32).
+     오버레이 높이를 키보드를 뺀 보이는 화면(--vvh)으로 잡아, 키보드가 올라와도
+     창이 보이는 영역 가운데에 와서 입력칸·버튼이 가려지지 않는다 */
+  .overlay { position:fixed; left:0; right:0; top:var(--vvtop, 0px);
+             height:var(--vvh, 100dvh); background:rgba(40,30,18,.45); z-index:40;
+             display:none; align-items:center; justify-content:center;
              padding:10px 8px; box-sizing:border-box; }
   .overlay.open { display:flex; }
+  /* 긴 창(설정·게임 방법·대전 방식 등)은 위쪽 정렬·스크롤을 유지한다 */
+  .overlay.long { align-items:flex-start; }
   /* 창 높이는 키보드를 뺀 보이는 화면(--vvh) 안에 들어오게 제한하고 안쪽만 스크롤한다 */
   .sheet { background:#fffaf0; width:100%; max-width:560px; overflow:auto;
            max-height:calc(var(--vvh, 100dvh) - 20px);
-           border-radius:20px; padding:18px 16px calc(env(safe-area-inset-bottom) + 96px); }
+           border-radius:20px; padding:18px 16px; }
+  /* 긴 창은 아래 고정 확인 막대 자리만큼 아래 여백을 둔다 */
+  .sheet.long { padding-bottom:calc(env(safe-area-inset-bottom) + 96px); }
+  /* 방 참가: 키보드가 올라오면 취소·참가 버튼만 키보드 바로 위에 고정한다 */
+  .overlay.kb-open .join-btns { position:fixed; left:50%; transform:translateX(-50%);
+               bottom:calc(var(--kb, 0px) + 8px); width:min(544px, calc(100% - 16px));
+               margin:0; z-index:41; }
   .sheet h2 { margin:0 0 12px; font-size:18px; text-align:center; }
   /* 설정 창: 오른쪽 위 닫기(✕)는 스크롤해도 위에 붙어 있는다 */
   .sheet-x { position:sticky; top:0; float:right; width:40px; height:40px; margin:-8px -6px 0 0;
@@ -195,8 +206,10 @@
   body.force-landscape .menurow button { height:34px; font-size:13px; }
   body.force-landscape #title { font-size:20px; height:26px; line-height:26px; }
   body.force-landscape #subtitle { display:none; }
-  body.force-landscape .sheet { max-height:min(94dvw, calc(var(--vvh, 100dvh) - 20px)); }
-  body.force-landscape .overlay { align-items:flex-start; }
+  body.force-landscape .sheet { max-height:min(94dvw, calc(100dvw - 20px)); }
+  /* 가로 고정(회전)에서는 오버레이가 돌린 화면 전체를 차지하고 작은 창은 중앙에 온다 */
+  body.force-landscape .overlay { top:0; height:100%; }
+  body.force-landscape .overlay.kb-open .join-btns { position:static; transform:none; width:auto; }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -3709,6 +3722,9 @@ function fitSheetToKeyboard() {
   const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
   document.documentElement.style.setProperty("--vvh", h + "px");
   document.documentElement.style.setProperty("--kb", kb + "px");
+  document.documentElement.style.setProperty("--vvtop", (vv ? vv.offsetTop : 0) + "px");
+  const ov = document.getElementById("overlay");
+  if (ov) ov.classList.toggle("kb-open", kb > 80);
 }
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", fitSheetToKeyboard);
@@ -3733,10 +3749,20 @@ function openSheet(html) {
   if (!html.includes("sheet-x"))
     html = '<button class="sheet-x" onclick="closeSheet()">✕</button>' + html;
   $("sheet").innerHTML = html;
-  // [상세주석] 맨 아래 버튼 줄은 스크롤 위치와 상관없이 아래에 붙어 보이게 한다
-  const btnRows = $("sheet").querySelectorAll(".dlgbtns");
-  if (btnRows.length) btnRows[btnRows.length - 1].classList.add("sticky-ok");
-  $("overlay").classList.add("open");
+  // [상세주석] 작은 창은 화면 중앙에 두고 버튼은 창 안에 붙인다. 긴 창(설정·게임 방법·
+  // [상세주석] 대전 방식, 또는 내용이 화면보다 긴 창)만 위쪽 정렬에 아래 고정 막대를 쓴다(4.0.32)
+  const sheetEl = $("sheet"), overlayEl = $("overlay");
+  sheetEl.classList.remove("long"); overlayEl.classList.remove("long");
+  overlayEl.classList.add("open");
+  const availH = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+  const isLong = sheetKind === "settings" || sheetKind === "mode"
+      || html.includes("helpsec") || sheetEl.scrollHeight > availH - 24;
+  const btnRows = sheetEl.querySelectorAll(".dlgbtns");
+  btnRows.forEach(r => r.classList.remove("sticky-ok"));
+  if (isLong) {
+    sheetEl.classList.add("long"); overlayEl.classList.add("long");
+    if (btnRows.length) btnRows[btnRows.length - 1].classList.add("sticky-ok");
+  }
   $("sheet").scrollTop = sheetKind === "settings" ? (wasOpen ? keepScroll : settingsScrollTop) : 0;
 }
 // [상세주석] 선택 창을 닫는다
@@ -3942,7 +3968,7 @@ function showJoinRoom() {
   openSheet("<h2>" + tr("방 참가", "Join Room") + "</h2>"
     + '<div class="joinrow"><input type="number" id="roomInput" inputmode="numeric" placeholder="'
     + tr("방 번호 6자리", "6-digit room code") + '"></div>'
-    + '<div class="dlgbtns"><button onclick="showOnline()">' + tr("취소", "Cancel")
+    + '<div class="dlgbtns join-btns"><button onclick="showOnline()">' + tr("취소", "Cancel")
     + '</button><button class="primary" onclick="joinRoom()">' + tr("참가", "Join") + "</button></div>");
 }
 // [상세주석] 말 색상 선택 창(자동/빨강/파랑, 3인은 노랑 포함). 고르면 다음 단계로 간다
@@ -4374,7 +4400,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.31";
+const GAME_VERSION = "4.0.32";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

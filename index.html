@@ -1260,30 +1260,36 @@ function oneMoveDestinations(color, from, pegs, blocked) {
     const adj = {q: from.q + dq, r: from.r + dr};
     if (holeSet.has(key(adj)) && !blocked.has(key(adj))) out.add(key(adj));
   }
-  const stack = [[from, new Set([key(from)])]];
+  // [상세주석] 점프 도달 가능성은 발판이 고정이라 경로별 방문 집합 없이 한 번씩만 방문해 같은 도착지 집합을 구한다(말이 빽빽한 종료 구간에서 경로 수가 폭발하지 않게)
+  const visited = new Set([key(from)]);
+  const stack = [from];
   while (stack.length) {
-    const [cur, visited] = stack.pop();
+    const cur = stack.pop();
     for (const [dq, dr] of DIRS) {
       const adj = {q: cur.q + dq, r: cur.r + dr};
       const land = {q: cur.q + dq*2, r: cur.r + dr*2};
       if (!holeSet.has(key(adj)) || !pegs.has(key(adj))) continue;
       if (!holeSet.has(key(land)) || blocked.has(key(land)) || visited.has(key(land))) continue;
+      visited.add(key(land));
       out.add(key(land));
-      const v2 = new Set(visited); v2.add(key(land));
-      stack.push([land, v2]);
+      stack.push(land);
     }
   }
   return out;
 }
 // [상세주석] 말 하나가 각 칸까지 최소 몇 수에 닿는지 너비우선탐색으로 구한다(현재 말 배치를 점프 발판·장애물로 반영)
-function minMovesFrom(color, from, pegs, blocked) {
+function minMovesFrom(color, from, pegs, blocked, targets) {
   const dist = new Map([[key(from), 0]]);
   const queue = [from];
+  // [상세주석] 목표 칸까지 거리만 필요하므로 목표 칸을 모두 찾으면 탐색을 일찍 끝낸다(결과 값은 동일)
+  let found = targets && targets.has(key(from)) ? 1 : 0;
   for (let head = 0; head < queue.length; head++) {
+    if (targets && found >= targets.size) break;
     const cur = queue[head], d = dist.get(key(cur));
     for (const tk of oneMoveDestinations(color, cur, pegs, blocked)) {
       if (dist.has(tk)) continue;
       dist.set(tk, d + 1);
+      if (targets && targets.has(tk)) found++;
       const [q, r] = tk.split(",").map(Number);
       queue.push({q, r});
     }
@@ -1338,7 +1344,7 @@ function remainingMoves(color) {
       const pegs = new Set(G.pieces.keys());
       pegs.delete(key(from));
       const blocked = new Set(); // 상대 말도 결국 비켜주므로 발판으로만 본다(막으면 실제 수는 늘어남)
-      const dist = minMovesFrom(color, from, pegs, blocked);
+      const dist = minMovesFrom(color, from, pegs, blocked, new Set(targets.map(key)));
       // [상세주석] 상대 말이 막아 지금은 닿을 수 없는 칸은 거리로 어림해 큰 비용을 준다
       return targets.map(t => dist.has(key(t)) ? dist.get(key(t)) : 30 + hexDist(from, t));
     });
@@ -1346,6 +1352,21 @@ function remainingMoves(color) {
   }
   remainingMovesCache[color] = total;
   return total;
+}
+// [상세주석] AI 종료 평가: 남은수가 작을수록 한 수 줄이는 가치가 커지는 벌점(남은수 2→1은 약 580점, 10→9는 약 120점)
+function remainingPenalty(rem) {
+  if (rem <= 0) return 0;
+  return 80 * rem - 6000 / (rem + 2) + 3000;
+}
+// [상세주석] AI 종료 평가: 이동을 이미 적용한 상태에서 종료 방향 점수를 구한다. 목표 집 말을 밖으로 빼면 큰 벌점(승리수·남은수가 실제로 줄어드는 길 열기만 예외), 종료 구간이면 이동 후 남은수 벌점을 반영한다
+function finishScore(color, from, to, goalKeys, baseRem, endgame) {
+  if (hasWon(color)) return 0;
+  let term = 0;
+  const remAfter = endgame ? remainingMoves(color) : -1;
+  if (goalKeys.has(key(from)) && !goalKeys.has(key(to)))
+    term -= (endgame && remAfter < baseRem) ? 400 : 4000;
+  if (endgame) term -= remainingPenalty(remAfter);
+  return term;
 }
 // [상세주석] 남은수 칸 HTML: 색상별 남은 최적의 수 추정(2인 대전의 노랑은 —)
 function remainingMovesCellHtml() {
@@ -1395,6 +1416,7 @@ function progressPercents() {
 // [상세주석] AI 평가: 상대의 가장 좋은 응수가 얻는 이득을 추정한다
 function bestReplyGain(color) {
   const base = evaluateColor(color);
+  const goalKeys = new Set(goalHoles(color).map(key));
   let best = 0;
   const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
@@ -1405,6 +1427,8 @@ function bestReplyGain(color) {
       G.pieces.delete(key(from));
       G.pieces.set(tk, color);
       let gain = evaluateColor(color) - base;
+      // [상세주석] 목표 집 말을 밖으로 빼는 응수는 이득으로 치지 않는다(승리수 제외)
+      if (!hasWon(color) && goalKeys.has(key(from)) && !goalKeys.has(tk)) gain -= 4000;
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (hasWon(color)) gain += 100000;
       G.pieces.delete(tk);
@@ -1440,6 +1464,7 @@ function ladderBonus(color) {
 }
 // [상세주석] AI가 검토할 후보 이동 목록을 추린다
 function candidateMoves(color, limit) {
+  const goalKeys = new Set(goalHoles(color).map(key));
   const scored = [];
   const mine = [...G.pieces.entries()].filter(([, c]) => c === color)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; });
@@ -1450,6 +1475,8 @@ function candidateMoves(color, limit) {
       G.pieces.delete(key(from));
       G.pieces.set(tk, color);
       let sc = evaluateColor(color);
+      // [상세주석] 목표 집 말을 밖으로 빼는 후보는 사실상 고르지 않게 큰 벌점을 준다(승리수 제외)
+      if (!hasWon(color) && goalKeys.has(key(from)) && !goalKeys.has(tk)) sc -= 4000;
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (hasWon(color)) sc += 100000;
       G.pieces.delete(tk);
@@ -1498,6 +1525,10 @@ function aiMove() {
   const blues = [...G.pieces.entries()].filter(([, c]) => c === G.aiColor)
     .map(([k]) => { const [q, r] = k.split(",").map(Number); return {q, r}; })
     .sort(() => Math.random() - 0.5);
+  // [상세주석] 종료 구간 판정: 남은수가 15 이하이거나 도착한 말이 전체-4개 이상이면 후보마다 이동 후 남은수를 평가에 반영한다(그 외에는 목표 집 이탈 벌점만 적용해 계산을 가볍게 유지)
+  const aiGoalKeys = new Set(goalHoles(G.aiColor).map(key));
+  const baseRem = remainingMoves(G.aiColor);
+  const endgame = baseRem <= 15 || arrivedPieces(G.aiColor) >= blues.length - 4;
   // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
   for (const from of blues) {
     // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
@@ -1505,12 +1536,13 @@ function aiMove() {
       const [q, r] = tk.split(",").map(Number);
       G.pieces.delete(key(from));
       G.pieces.set(tk, G.aiColor);
-      let sc = evaluateColor(G.aiColor) + ladderBonus(G.aiColor);
+      const finish = finishScore(G.aiColor, from, {q, r}, aiGoalKeys, baseRem, endgame);
+      let sc = evaluateColor(G.aiColor) + ladderBonus(G.aiColor) + finish;
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (hasWon(G.aiColor)) sc += 100000;
       G.pieces.delete(tk);
       G.pieces.set(key(from), G.aiColor);
-      scored.push({from, to: {q, r}, sc});
+      scored.push({from, to: {q, r}, sc, finish});
     }
   }
   scored.sort((a, b) => b.sc - a.sc);
@@ -1522,8 +1554,10 @@ function aiMove() {
     G.pieces.delete(key(from));
     G.pieces.set(key(to), G.aiColor);
     let sc;
-    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (G.aiLevel === 2) {
+    // [상세주석] 한 수로 이길 수 있으면 난이도와 상관없이 반드시 그 수를 둔다(상대 응수 계산으로 깎이지 않게)
+    if (hasWon(G.aiColor)) {
+      sc = 100000 + scored[idx].finish;
+    } else if (G.aiLevel === 2) {
       sc = positionValue();
       let worst = 1e18;
       // [상세주석] 목록/범위를 하나씩 돌며 반복 처리한다.
@@ -1540,15 +1574,13 @@ function aiMove() {
       }
       // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
       if (worst < 1e17) sc = worst;
-      sc += Math.random() * 0.3;
+      sc += scored[idx].finish + Math.random() * 0.3;
     } else if (G.aiLevel === 1) {
       sc = evaluateColor(G.aiColor) + ladderBonus(G.aiColor)
-        - bestReplyGain(humanColor()) * 0.9 + Math.random() * 0.5;
+        - bestReplyGain(humanColor()) * 0.9 + scored[idx].finish + Math.random() * 0.5;
     } else {
-      sc = evaluateColor(G.aiColor) + Math.random() * 6;
+      sc = evaluateColor(G.aiColor) + scored[idx].finish + Math.random() * 6;
     }
-    // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
-    if (hasWon(G.aiColor)) sc += 100000;
     G.pieces.delete(key(to));
     G.pieces.set(key(from), G.aiColor);
     // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -4218,7 +4250,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.20";
+const GAME_VERSION = "4.0.21";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

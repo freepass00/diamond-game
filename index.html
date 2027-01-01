@@ -1836,11 +1836,33 @@ function primeVoiceAlert() {
 ["click", "touchend", "keydown"].forEach(ev =>
   document.addEventListener(ev, primeVoiceAlert, true));
 // [상세주석] 브라우저 음성 목록이 늦게 준비되는 경우를 위해 목록이 바뀌면 미리 불러 둔다
+// [상세주석] 설정 창이 열려 있을 때 늦게 도착한 목소리가 있으면 목록을 다시 그린다.
+// 브라우저(특히 삼성 인터넷)는 처음에 목소리 하나만 주다가 뒤늦게 나머지를 주는 경우가 있다.
+let lastVoiceSignature = "";
+function voiceListSignature() {
+  try {
+    if (!window.speechSynthesis || !window.speechSynthesis.getVoices) return "";
+    return window.speechSynthesis.getVoices()
+      .map(v => String(v.name || "") + "|" + String(v.lang || "") + "|" + String(v.voiceURI || ""))
+      .join("\n");
+  } catch (e) { return ""; }
+}
+function refreshVoiceListIfChanged() {
+  const sig = voiceListSignature();
+  if (!sig || sig === lastVoiceSignature) return;
+  lastVoiceSignature = sig;
+  try {
+    if (typeof sheetKind !== "undefined" && sheetKind === "settings") showSettings();
+  } catch (e) {}
+}
 try {
-  if (window.speechSynthesis && window.speechSynthesis.addEventListener)
-    window.speechSynthesis.addEventListener("voiceschanged", () => {
-      try { window.speechSynthesis.getVoices(); } catch (e) {}
-    });
+  if (window.speechSynthesis) {
+    lastVoiceSignature = voiceListSignature();
+    if (window.speechSynthesis.addEventListener)
+      window.speechSynthesis.addEventListener("voiceschanged", refreshVoiceListIfChanged);
+    // [상세주석] voiceschanged를 안 보내는 브라우저를 위해 잠깐 동안 목록 변화를 확인한다
+    [300, 800, 1500, 3000, 6000].forEach(ms => setTimeout(refreshVoiceListIfChanged, ms));
+  }
 } catch (e) {}
 // [상세주석] 음성알림이 켜져 있을 때만 현재 언어로 문장을 음성 합성으로 읽어준다(효과음 설정과는 별개)
 function speakVoiceAlert(koText, enText, important, force) {
@@ -1859,8 +1881,7 @@ function speakVoiceAlert(koText, enText, important, force) {
     const voices = window.speechSynthesis.getVoices
       ? window.speechSynthesis.getVoices() : [];
     // [상세주석] 언어 코드 앞부분(ko/en)이 맞는 목소리만 후보로 추린다
-    const langVoices = voices.filter(v =>
-      String(v.lang || "").toLowerCase().startsWith(G.english ? "en" : "ko"));
+    const langVoices = voices.filter(v => isLangVoice(v));
     // [상세주석] 처지는 목소리를 피하려고 경쾌한 목소리 이름에 점수를 더 준다(한국어: Google·Heami·Yuna·Seoyeon·SunHi 등)
     const brightNames = G.english
       ? ["google us english", "samantha", "zira", "aria", "jenny"]
@@ -4084,20 +4105,29 @@ function joinRoom() {
   // [상세주석] 방 번호를 넣은 뒤 말 색상을 고른다(자동이면 참가 순서대로)
   showColorChoice("join");
 }
-// [상세주석] 현재 언어(한국어/영어)로 말할 수 있는 브라우저 목소리 목록
+// [상세주석] 목소리가 현재 언어(한국어/영어)용인지 본다. 언어 코드 표기가 ko_KR처럼
+// 밑줄이거나 비어 있는 브라우저가 있어, 코드가 비었으면 이름·식별자도 함께 본다.
+function isLangVoice(v) {
+  const lang = String(v.lang || "").toLowerCase().replace(/_/g, "-");
+  const want = G.english ? "en" : "ko";
+  if (lang === want || lang.startsWith(want + "-")) return true;
+  if (lang && lang !== "und") return false;
+  const hint = (String(v.name || "") + " " + String(v.voiceURI || "")).toLowerCase();
+  return G.english
+    ? /(english|en[-_]us|en[-_]gb)/.test(hint)
+    : /(한국어|korean|ko[-_]kr)/.test(hint);
+}
+// [상세주석] 현재 언어(한국어/영어)로 말할 수 있는 브라우저 목소리 목록.
+// 브라우저가 넘겨준 목소리는 이름이 같아도 지우지 않고 전부 보여준다
+// (여자·남자 목소리가 같은 이름으로 오는 기기가 있어, 중복 제거하면 하나만 남는다).
 function langVoiceList() {
   try {
     if (!window.speechSynthesis || !window.speechSynthesis.getVoices) return [];
-    const seen = new Set();
-    const list = window.speechSynthesis.getVoices().filter(v => {
-      if (!String(v.lang || "").toLowerCase().startsWith(G.english ? "en" : "ko")) return false;
-      const key = voiceKey(v);
-      if (seen.has(key)) return false;
-      seen.add(key); return true;
-    });
+    const list = window.speechSynthesis.getVoices().filter(v => isLangVoice(v));
     // [상세주석] 기기 기본 목소리를 맨 앞에 두고 나머지는 이름순으로 보여준다
     list.sort((a, b) => (b.default ? 1 : 0) - (a.default ? 1 : 0)
-      || String(a.name).localeCompare(String(b.name)));
+      || String(a.name).localeCompare(String(b.name))
+      || String(a.voiceURI || "").localeCompare(String(b.voiceURI || "")));
     return list;
   } catch (e) { return []; }
 }
@@ -4151,6 +4181,8 @@ function setVoiceName(idx) {
 }
 // [상세주석] `showSettings` 관련 값/처리(show Settings)
 function showSettings() {
+  // [상세주석] 목소리 목록이 늦게 늘어나는 브라우저를 위해 설정이 열려 있는 동안 다시 확인한다
+  [400, 1200, 3000].forEach(ms => setTimeout(refreshVoiceListIfChanged, ms));
   // [상세주석] 목소리 선택 버튼용 목록과 현재 고른 목소리 이름
   const voiceList = langVoiceList();
   const savedVoiceName = G.english ? G.voiceNameEn : G.voiceNameKo;
@@ -4165,6 +4197,16 @@ function showSettings() {
     else if (!savedVoiceName && auto && voiceKey(v) === voiceKey(auto)) label += tr(" · 자동", " · auto");
     return label;
   };
+  // [상세주석] 같은 이름의 목소리가 여럿이면 뒤에 번호를 붙여 서로 구분되게 한다
+  const voiceLabelCounts = {};
+  voiceList.forEach(v => { const l = voiceLabel(v); voiceLabelCounts[l] = (voiceLabelCounts[l] || 0) + 1; });
+  const voiceLabelSeen = {};
+  const voiceBtnLabel = v => {
+    const l = voiceLabel(v);
+    if (voiceLabelCounts[l] < 2) return l;
+    voiceLabelSeen[l] = (voiceLabelSeen[l] || 0) + 1;
+    return l + " " + voiceLabelSeen[l];
+  };
   const voiceBtns = (voiceList.length ? "" :
       '<button class="sel" style="flex:1 1 40%" onclick="setVoiceName(-1)">'
       + tr("기본 목소리", "Default voice") + "</button>")
@@ -4172,7 +4214,7 @@ function showSettings() {
       + ((savedVoiceName ? voiceMatchesSaved(v, savedVoiceName)
           : (auto && voiceKey(v) === voiceKey(auto))) ? "sel" : "")
       + '" style="flex:1 1 40%;height:auto;min-height:44px" onclick="setVoiceName(' + i + ')">'
-      + escHtml(voiceLabel(v)) + "</button>").join("");
+      + escHtml(voiceBtnLabel(v)) + "</button>").join("");
   const limits = [0, 10, 15, 20, 25, 30];
   openSheet('<button class="sheet-x" onclick="closeSheet()">✕</button><h2>' + tr("설정", "Settings") + "</h2>"
     + '<div class="secttl">' + tr("👤 내 이름 (온라인에서만 사용)", "👤 My Name (online only)") + "</div>"
@@ -4228,6 +4270,10 @@ function showSettings() {
     + "<span>" + tr("빠름", "Fast") + "</span></div>"
     + '<div class="secttl">' + tr("🎙 목소리 종류", "🎙 Voice") + "</div>"
     + '<div class="chiprow" style="flex-wrap:wrap">' + voiceBtns + "</div>"
+    + '<div style="color:#8c7860;font-size:13px;line-height:1.5;padding:0 2px 8px">'
+    + tr("웹에서는 브라우저가 넘겨주는 목소리만 보입니다. 기기 음성(TTS)에 여자 목소리가 있어도 브라우저가 하나만 주면 웹에서는 그 하나만 고를 수 있습니다. 앱에서는 설치된 목소리가 모두 보입니다.",
+         "On the web only the voices your browser provides are listed. Even if your device TTS has more voices, the browser may expose just one. The app lists every installed voice.")
+    + "</div>"
     + '<div class="secttl">' + tr("🎬 이동 애니메이션", "🎬 Move Animation") + "</div>"
     + '<div class="chiprow">'
     + '<button class="' + (!G.moveAnim ? "sel" : "") + '" onclick="setMoveAnim(false)">'
@@ -4497,7 +4543,7 @@ function showHelp() {
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다.\n게임 중 튕겼다가 같은 고유번호로 다시 들어오면 원래 색상 그대로 이어지고, 다른 사람에게는 ‘다시 연결됐어요’라고 안내합니다.\n상단 왼쪽 이동·시간은 전체가 아니라 내 개인 이동 횟수와 내 차례에 쓴 시간 합계입니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다. 지금 둔 수만 무를 수 있습니다.\n온라인은 상대가 두기 전에 요청하고, 다음 차례인 사람이 승인해야 무를 수 있습니다. 3인 이상에서는 다음 차례인 사람만 승인·거절을 정합니다. 요청은 번호를 붙여 다시 보내므로 중복 처리되지 않고, 30초 안에 답이 없으면 자동으로 취소됩니다. 승인되면 양쪽 판이 같은 상태로 맞춰집니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
     ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n고른 색의 진영이 항상 제일 아래에 옵니다. 판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다."],
-    ["버튼 설명", "▶ 시작/❚❚ 멈춤: 멈춤에서 이어서 시작하고, 대전 중에는 멈춥니다. 대전이 끝난 뒤에는 새 게임을 바로 시작합니다.\n🎮 대전 방식: AI·한 폰·온라인 대전 종류를 고릅니다. 멈춤 상태에서만 바꿀 수 있습니다.\n✨ 새 게임: 진행 중인 대전을 버리고 처음 배치로 되돌립니다.\n↩️ 무르기: 지금 둔 수를 무릅니다. 온라인은 다음 차례인 사람이 승인해야 합니다.\n🔍 확대 초기화: 확대한 판을 원래 크기와 위치로 되돌립니다.\n🔄 판 돌리기: 판을 돌려 다른 쪽에서 봅니다. 멈춤 상태에서만 됩니다.\n? 게임 방법: 규칙과 표시 설명을 봅니다.\n☀ 화면유지: 켜면 대전 중 화면이 꺼지지 않습니다.\n⚙ 설정: 이름·아이콘·제한시간·AI 난이도·힌트·소리 등을 바꿉니다.\n🗣 음성 속도·목소리: 설정에서 슬라이더로 음성 속도를 조절하고 목소리 종류를 고를 수 있습니다. 조절하면 샘플 음성이 나옵니다. 기기마다 들리는 목소리가 다를 수 있습니다."]
+    ["버튼 설명", "▶ 시작/❚❚ 멈춤: 멈춤에서 이어서 시작하고, 대전 중에는 멈춥니다. 대전이 끝난 뒤에는 새 게임을 바로 시작합니다.\n🎮 대전 방식: AI·한 폰·온라인 대전 종류를 고릅니다. 멈춤 상태에서만 바꿀 수 있습니다.\n✨ 새 게임: 진행 중인 대전을 버리고 처음 배치로 되돌립니다.\n↩️ 무르기: 지금 둔 수를 무릅니다. 온라인은 다음 차례인 사람이 승인해야 합니다.\n🔍 확대 초기화: 확대한 판을 원래 크기와 위치로 되돌립니다.\n🔄 판 돌리기: 판을 돌려 다른 쪽에서 봅니다. 멈춤 상태에서만 됩니다.\n? 게임 방법: 규칙과 표시 설명을 봅니다.\n☀ 화면유지: 켜면 대전 중 화면이 꺼지지 않습니다.\n⚙ 설정: 이름·아이콘·제한시간·AI 난이도·힌트·소리 등을 바꿉니다.\n🗣 음성 속도·목소리: 설정에서 슬라이더로 음성 속도를 조절하고 목소리 종류를 고를 수 있습니다. 조절하면 샘플 음성이 나옵니다. 기기마다 들리는 목소리가 다를 수 있습니다. 웹에서는 브라우저가 넘겨주는 목소리만 보이므로, 기기에 여자 목소리가 있어도 브라우저가 하나만 주면 그 하나만 고를 수 있습니다. 앱에서는 설치된 목소리가 모두 보입니다."]
   ];
   const en = [
     ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win.\n'Left' at the top right estimates, from the current layout with pieces as jump pegs, the minimum moves each colour still needs to get all its pieces (10, 15 or 17) home; blocking can make the real number larger.\n'Win' on the second row is worked out from that Left value: fewer moves left means a higher percentage, and the side to move gets a small edge."],
@@ -4506,7 +4552,7 @@ function showHelp() {
     ["Online play", "Share or enter a room code to join. When you join, you are told your assigned colour.\nThe time limit, hints and first player follow the host; guests cannot change them.\nThe opponent version shows beside the room code; a mismatch is announced. Both sides must use the same version.\nIf you drop out mid-game and rejoin with the same player ID, you keep your colour and the others hear that you reconnected, not that you joined.\nThe moves and time at the top left are your own move count and the total time spent on your turns, not the game totals."],
     ["Undo", "Each player may undo up to 5 times per game. Only the move just played can be undone.\nOnline, request before the next player moves; only the next player approves or declines (in 3+ player games the others do not answer). Requests carry a number so resends are not processed twice, and a request with no answer for 30 seconds is cancelled automatically. When approved, both boards are matched to the same state."],
     ["Screen controls", "Pinch to zoom and drag to pan. On PC, use the mouse wheel to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board."],
-    ["Buttons", "▶ Start/❚❚ Pause: resumes from pause, pauses during a game, and after a game ends starts a new game right away.\n🎮 Mode: choose AI, same-device or online play. It can be changed only while paused.\n✨ New Game: abandons the game in progress and resets the board to the starting layout.\n↩️ Undo: takes back the move just played. Online, the next player must approve.\n🔍 Zoom Reset: returns the zoomed board to its original size and position.\n🔄 Rotate: turns the board to view it from another side. Works only while paused.\n? Rules: shows the rules and display explanations.\n☀ Keep Screen On: keeps the screen awake during a game.\n⚙ Settings: change your name, icon, time limit, AI level, hints, sounds and more.\n🗣 Voice speed & voice: in Settings, use the slider to adjust how fast the voice speaks and pick a voice. A sample plays when you change it. Voices differ by device."]
+    ["Buttons", "▶ Start/❚❚ Pause: resumes from pause, pauses during a game, and after a game ends starts a new game right away.\n🎮 Mode: choose AI, same-device or online play. It can be changed only while paused.\n✨ New Game: abandons the game in progress and resets the board to the starting layout.\n↩️ Undo: takes back the move just played. Online, the next player must approve.\n🔍 Zoom Reset: returns the zoomed board to its original size and position.\n🔄 Rotate: turns the board to view it from another side. Works only while paused.\n? Rules: shows the rules and display explanations.\n☀ Keep Screen On: keeps the screen awake during a game.\n⚙ Settings: change your name, icon, time limit, AI level, hints, sounds and more.\n🗣 Voice speed & voice: in Settings, use the slider to adjust how fast the voice speaks and pick a voice. A sample plays when you change it. Voices differ by device. On the web only the voices your browser provides are listed, so it may show just one even if your device has more; the app lists every installed voice."]
   ];
   // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
   const colors = [["#d63031", "#fdecec"], ["#2563c8", "#e9f2fd"], ["#148c5a", "#e8f8f0"],
@@ -4522,7 +4568,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.40";
+const GAME_VERSION = "4.0.41";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

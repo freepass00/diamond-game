@@ -322,6 +322,10 @@ for (let q = -8; q <= 8; q++) for (let r = -8; r <= 8; r++) {
 const holeSet = new Set(holes.map(key));
 
 // [상세주석] 웹 게임 전체 상태를 담는 객체
+// [상세주석] PC 여부 판단(마우스 있는 큰 화면). PC 목소리는 같은 숫자여도 느리게 들려 기본·최대 속도를 폰보다 높게 잡는다
+function isPcVoice() { return !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches && window.innerWidth >= 900); }
+// [상세주석] 음성 속도 최대값(퍼센트. PC 360, 폰·태블릿 200)
+function voiceRateMax() { return isPcVoice() ? 360 : 200; }
 const G = {
   // [상세주석] 좌표→말 색상 매핑. 현재 말 배치 전체를 담는다
   pieces: new Map(), turn: RED, moveCount: 0, myMoveCount: 0, myTimeMs: 0, myTimeTickAt: 0,
@@ -379,8 +383,8 @@ const G = {
   moveSound: localStorage.getItem("moveSound") !== "0",
   // [상세주석] 음성알림 켜기 여부(기본 켜기, 효과음과 별개로 저장)
   voiceAlert: localStorage.getItem("voiceAlert") !== "0",
-  // [상세주석] 음성 속도(퍼센트. PC 목소리는 같은 숫자여도 느리게 들려 기본 220, 폰·태블릿은 기본 150. 이미 저장된 값이 있으면 그 값을 우선한다)
-  voiceRatePct: (() => { const saved = localStorage.getItem("voiceRatePct"); const isPc = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches && window.innerWidth >= 900; const def = isPc ? 220 : 150; return Math.min(300, Math.max(100, parseInt(saved || String(def), 10) || def)); })(),
+  // [상세주석] 음성 속도(퍼센트. PC는 기본 220·최대 360, 폰·태블릿은 기본 150·최대 200. 저장값이 있으면 우선하되 새 최대값을 넘으면 최대값으로 맞춘다)
+  voiceRatePct: (() => { const saved = localStorage.getItem("voiceRatePct"); const def = isPcVoice() ? 220 : 150; return Math.min(voiceRateMax(), Math.max(100, parseInt(saved || String(def), 10) || def)); })(),
   // [상세주석] 고른 목소리 이름(한국어/영어 따로 저장, 빈 값이면 경쾌한 목소리를 자동으로 고른다)
   voiceNameKo: localStorage.getItem("voiceNameKo") || "",
   voiceNameEn: localStorage.getItem("voiceNameEn") || "",
@@ -4273,7 +4277,7 @@ function speakVoiceSample() {
 }
 // [상세주석] 음성 속도 슬라이더: 값을 저장하고 잠깐 뒤 샘플 음성으로 확인하게 한다
 function setVoiceRate(v) {
-  G.voiceRatePct = Math.min(300, Math.max(100, parseInt(v, 10) || 150));
+  G.voiceRatePct = Math.min(voiceRateMax(), Math.max(100, parseInt(v, 10) || (isPcVoice() ? 220 : 150)));
   localStorage.setItem("voiceRatePct", String(G.voiceRatePct));
   const el = document.getElementById("voiceRateVal");
   if (el) el.textContent = G.voiceRatePct + "%";
@@ -4416,7 +4420,7 @@ function showSettings() {
     + ' <span id="voiceRateVal">' + G.voiceRatePct + "%</span></div>"
     + '<div style="display:flex;align-items:center;gap:8px;padding:4px 2px 10px">'
     + "<span>" + tr("느림", "Slow") + "</span>"
-    + '<input type="range" min="100" max="300" step="5" value="' + G.voiceRatePct + '" style="flex:1" oninput="setVoiceRate(this.value)">'
+    + '<input type="range" min="100" max="' + voiceRateMax() + '" step="5" value="' + G.voiceRatePct + '" style="flex:1" oninput="setVoiceRate(this.value)">'
     + "<span>" + tr("빠름", "Fast") + "</span></div>"
     + '<div class="secttl">' + tr("🎙 목소리 종류", "🎙 Voice") + "</div>"
     + '<div style="padding:2px 2px 10px">' + voiceBtns + "</div>"
@@ -4727,7 +4731,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.46";
+const GAME_VERSION = "4.0.47";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

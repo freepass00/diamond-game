@@ -1853,14 +1853,28 @@ function speakVoiceAlert(koText, enText, important) {
     // [상세주석] 현재 언어와 맞는 목소리가 있으면 골라 쓴다(언어만 지정하면 목소리가 없어 조용히 넘어가는 기기 방지)
     const voices = window.speechSynthesis.getVoices
       ? window.speechSynthesis.getVoices() : [];
-    // [상세주석] 언어 코드 앞부분(ko/en)이 맞는 첫 목소리를 찾는다
-    const voice = voices.find(v =>
+    // [상세주석] 언어 코드 앞부분(ko/en)이 맞는 목소리만 후보로 추린다
+    const langVoices = voices.filter(v =>
       String(v.lang || "").toLowerCase().startsWith(G.english ? "en" : "ko"));
+    // [상세주석] 처지는 목소리를 피하려고 경쾌한 목소리 이름에 점수를 더 준다(한국어: Google·Heami·Yuna·Seoyeon·SunHi 등)
+    const brightNames = G.english
+      ? ["google us english", "samantha", "zira", "aria", "jenny"]
+      : ["google", "heami", "yuna", "seoyeon", "sunhi", "유나", "서연", "선희", "혜미"];
+    // [상세주석] 후보마다 점수를 매겨 가장 경쾌한 목소리를 고른다(동점이면 목록에서 앞선 것)
+    let voice = null, bestScore = -1;
+    langVoices.forEach(v => {
+      const name = String(v.name || "").toLowerCase();
+      let score = 0;
+      brightNames.forEach((n, i) => { if (name.includes(n)) score += 10 - i; });
+      if (name.includes("female") || name.includes("여성")) score += 2;
+      if (v.default) score += 1;
+      if (score > bestScore) { bestScore = score; voice = v; }
+    });
     // [상세주석] 맞는 목소리가 있을 때만 지정하고, 없으면 브라우저 기본 목소리에 맡긴다
     if (voice) utterance.voice = voice;
-    // [상세주석] 조금 더 빠르고 경쾌하게 속도는 1.0, 음높이는 1.05로 맞춘다
-    utterance.rate = 1.12;
-    utterance.pitch = 1.08;
+    // [상세주석] 앱과 같은 속도와 톤으로 맞춘다: 빠르고 경쾌하게 속도 1.25, 음높이 1.15
+    utterance.rate = 1.25;
+    utterance.pitch = 1.15;
     // [상세주석] 실제 음성이 재생되기 시작하면 잠금이 풀린 것으로 기록해 무음 해제를 반복하지 않는다
     utterance.onstart = () => { G.voiceUnlocked = true; };
     // [상세주석] 목소리 지정 때문에 실패하면 지정을 풀고 기본 목소리로 한 번 더 시도한다
@@ -1868,7 +1882,7 @@ function speakVoiceAlert(koText, enText, important) {
       try {
         const retry = new SpeechSynthesisUtterance(tr(koText, enText));
         retry.lang = G.english ? "en-US" : "ko-KR";
-        retry.rate = 1.12; retry.pitch = 1.08;
+        retry.rate = 1.25; retry.pitch = 1.15;
         window.speechSynthesis.resume && window.speechSynthesis.resume();
         window.speechSynthesis.speak(retry);
       } catch (e) {}
@@ -4405,7 +4419,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.35";
+const GAME_VERSION = "4.0.37";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

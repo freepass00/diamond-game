@@ -162,6 +162,26 @@
   .chiprow { display:flex; gap:6px; }
   .chiprow button { flex:1; height:44px; font-size:13px; }
   .chiprow button.sel { background:linear-gradient(#ffe6aa, #f8cd6e); border:2px solid #c48414; }
+  /* 목소리 풀다운: 흰색 둥근 칸 + 크림색 펼침 패널(미리보기 모양) */
+  .voicedd-btn { display:flex; align-items:center; gap:10px; width:100%; min-height:52px;
+    padding:8px 14px; background:#fff; border:1px solid #d8c49a; border-radius:16px;
+    font:inherit; font-weight:700; color:#4a3720; text-align:left; cursor:pointer; }
+  .voicedd-note { flex:none; width:30px; height:30px; border-radius:50%;
+    background:linear-gradient(#e3ecc9,#cddca9); color:#5c7a2e; font-size:17px;
+    display:flex; align-items:center; justify-content:center; }
+  .voicedd-label { flex:1; min-width:0; }
+  .voicedd-arrow { flex:none; color:#968264; font-size:15px; transition:transform .15s; }
+  .voicedd.open .voicedd-arrow { transform:rotate(180deg); }
+  .voicedd-panel { display:none; margin-top:6px; background:#fffaf0;
+    border:1px solid #e3d3ae; border-radius:16px; overflow:hidden; }
+  .voicedd.open .voicedd-panel { display:block; }
+  .voicedd-row { display:flex; align-items:center; gap:10px; width:100%; min-height:48px;
+    padding:10px 14px; background:transparent; border:none; border-top:1px solid #f0e4c8;
+    font:inherit; color:#4a3720; text-align:left; cursor:pointer; }
+  .voicedd-row:first-child { border-top:none; }
+  .voicedd-row .vcheck { flex:none; width:20px; color:#5c7a2e; font-weight:800; visibility:hidden; }
+  .voicedd-row.sel { background:linear-gradient(#e9f0d4,#dbe7ba); font-weight:700; }
+  .voicedd-row.sel .vcheck { visibility:visible; }
   .dlgbtns { display:flex; gap:8px; margin-top:14px; }
   .dlgbtns button { flex:1; height:48px; font-size:15px; }
   .dlgbtns .primary { background:linear-gradient(#e3ecc9,#cddca9); border-color:#8aa15c; }
@@ -4268,6 +4288,21 @@ function setVoiceName(idx) {
   else { G.voiceNameKo = name; localStorage.setItem("voiceNameKo", name); }
   speakVoiceSample();
 }
+// [상세주석] 목소리 풀다운 펼치기/접기
+function toggleVoiceDropdown() {
+  const dd = document.getElementById("voiceDropdown");
+  if (dd) dd.classList.toggle("open");
+}
+// [상세주석] 풀다운에서 목소리를 고르면 칸 표시와 체크를 바꾸고 목록을 접은 뒤 샘플 음성을 들려준다
+function pickVoice(idx, row) {
+  setVoiceName(idx);
+  const dd = document.getElementById("voiceDropdown");
+  if (!dd) return;
+  const label = document.getElementById("voiceDdLabel");
+  if (label && row) label.textContent = row.getAttribute("data-label") || label.textContent;
+  dd.querySelectorAll(".voicedd-row").forEach(r => r.classList.toggle("sel", r === row));
+  dd.classList.remove("open");
+}
 // [상세주석] `showSettings` 관련 값/처리(show Settings)
 function showSettings() {
   // [상세주석] 목소리 목록이 늦게 늘어나는 브라우저를 위해 설정이 열려 있는 동안 다시 확인한다
@@ -4276,40 +4311,53 @@ function showSettings() {
   const voiceList = langVoiceList();
   const savedVoiceName = G.english ? G.voiceNameEn : G.voiceNameKo;
   const escHtml = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  // [상세주석] 설치된 목소리의 실제 이름과 언어 코드를 보여준다. 기본 목소리가 목록에 있으면
-  // 따로 "기본 목소리" 버튼을 만들지 않고 그 목소리에 (기본)이라고 붙여 중복을 없앤다.
-  // 고른 목소리가 없으면 자동으로 쓰이는 목소리를 선택된 것으로 표시한다.
+  // [상세주석] 코드 이름(ko-kr-x-ism-local 등)은 화면에 내지 않고 "목소리 1 · 기기 저장"처럼
+  // 읽기 쉽게 번호로 보여준다. 실제 목소리 식별자는 내부 저장에만 쓴다.
+  // 여자/남자는 이름에 명시된 경우에만 붙이고, 모르면 번호만 보여준다.
+  // 기기 기본 목소리는 "(기본)"이라고 붙이고, 고른 목소리가 없을 때 자동으로 쓰이는
+  // 목소리를 선택된 것으로 표시한다.
   const auto = autoVoice(voiceList);
-  const voiceLabel = v => {
-    let label = String(v.name || "") + (v.lang ? " (" + v.lang + ")" : "");
-    if (v.default) label += tr(" · 기본", " · default");
-    else if (!savedVoiceName && auto && voiceKey(v) === voiceKey(auto)) label += tr(" · 자동", " · auto");
+  const voiceBtnLabel = (v, i) => {
+    let label = tr("목소리 ", "Voice ") + (i + 1);
+    if (v.default) label += tr(" (기본)", " (default)");
+    const hint = (String(v.name || "") + " " + String(v.voiceURI || "")).toLowerCase();
+    const parts = [];
+    if (/female|여성|여자/.test(hint)) parts.push(tr("여자", "Female"));
+    else if (/male|남성|남자/.test(hint)) parts.push(tr("남자", "Male"));
+    if (v.localService === true || /-local\b/.test(hint)) parts.push(tr("기기 저장", "On device"));
+    else if (v.localService === false || /-network\b/.test(hint)) parts.push(tr("온라인", "Online"));
+    if (!savedVoiceName && !v.default && auto && voiceKey(v) === voiceKey(auto))
+      parts.push(tr("자동", "auto"));
+    if (parts.length) label += " · " + parts.join(" · ");
     return label;
   };
-  // [상세주석] 같은 이름의 목소리가 여럿이면 뒤에 번호를 붙여 서로 구분되게 한다
-  const voiceLabelCounts = {};
-  voiceList.forEach(v => { const l = voiceLabel(v); voiceLabelCounts[l] = (voiceLabelCounts[l] || 0) + 1; });
-  const voiceLabelSeen = {};
-  const voiceBtnLabel = v => {
-    const l = voiceLabel(v);
-    if (voiceLabelCounts[l] < 2) return l;
-    voiceLabelSeen[l] = (voiceLabelSeen[l] || 0) + 1;
-    return l + " " + voiceLabelSeen[l];
-  };
-  // [상세주석] 목소리가 많아도 설정 창이 길어지지 않게 풀다운(select) 한 칸으로 고른다.
-  // 칸에는 고른 목소리 이름이 보이고, 누르면 설치된 목록이 펼쳐진다. 긴 이름은
-  // 펼쳐진 목록에서 그대로 다 보이게 옵션 글자를 줄이지 않는다.
-  const voiceOptions = voiceList.length
-    ? voiceList.map((v, i) => '<option value="' + i + '"'
-      + ((savedVoiceName ? voiceMatchesSaved(v, savedVoiceName)
-          : (auto && voiceKey(v) === voiceKey(auto))) ? " selected" : "")
-      + '>' + escHtml(voiceBtnLabel(v)) + "</option>").join("")
-    : '<option value="-1" selected>' + tr("기본 목소리", "Default voice") + "</option>";
-  const voiceBtns = '<select aria-label="' + tr("목소리 종류", "Voice") + '"'
-    + ' onchange="setVoiceName(parseInt(this.value, 10))"'
-    + ' style="width:100%;min-height:48px;font:inherit;font-weight:700;color:#4a3720;'
-    + 'background:#fffdf6;border:1px solid #c4aa80;border-radius:14px;padding:8px 36px 8px 12px">'
-    + voiceOptions + "</select>";
+  const voiceSelIdx = voiceList.findIndex(v => savedVoiceName
+    ? voiceMatchesSaved(v, savedVoiceName)
+    : (auto && voiceKey(v) === voiceKey(auto)));
+  const voiceSelLabel = voiceList.length
+    ? voiceBtnLabel(voiceList[Math.max(0, voiceSelIdx)], Math.max(0, voiceSelIdx))
+    : tr("기본 목소리", "Default voice");
+  // [상세주석] 목소리가 많아도 설정 창이 길어지지 않게 풀다운 한 칸으로 고른다.
+  // 흰색 둥근 칸(연두색 음표·고른 목소리·펼침 화살표)을 누르면 크림색 패널이 펼쳐지고,
+  // 고른 항목은 연두색 바탕에 초록 체크로 표시된다.
+  const voiceRows = voiceList.length
+    ? voiceList.map((v, i) => {
+        const l = voiceBtnLabel(v, i);
+        return '<button type="button" class="voicedd-row' + (i === voiceSelIdx ? " sel" : "")
+          + '" data-label="' + escHtml(l).replace(/"/g, "&quot;") + '"'
+          + ' onclick="pickVoice(' + i + ', this)">'
+          + '<span class="vcheck">✓</span><span>' + escHtml(l) + "</span></button>";
+      }).join("")
+    : '<button type="button" class="voicedd-row sel" data-label="'
+      + tr("기본 목소리", "Default voice") + '" onclick="pickVoice(-1, this)">'
+      + '<span class="vcheck">✓</span><span>' + tr("기본 목소리", "Default voice") + "</span></button>";
+  const voiceBtns = '<div class="voicedd" id="voiceDropdown">'
+    + '<button type="button" class="voicedd-btn" aria-label="' + tr("목소리 종류", "Voice")
+    + '" onclick="toggleVoiceDropdown()">'
+    + '<span class="voicedd-note">♪</span>'
+    + '<span class="voicedd-label" id="voiceDdLabel">' + escHtml(voiceSelLabel) + "</span>"
+    + '<span class="voicedd-arrow">▾</span></button>'
+    + '<div class="voicedd-panel">' + voiceRows + "</div></div>";
   const limits = [0, 10, 15, 20, 25, 30];
   openSheet('<button class="sheet-x" onclick="closeSheet()">✕</button><h2>' + tr("설정", "Settings") + "</h2>"
     + '<div class="secttl">' + tr("👤 내 이름 (온라인에서만 사용)", "👤 My Name (online only)") + "</div>"
@@ -4679,7 +4727,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.43";
+const GAME_VERSION = "4.0.44";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

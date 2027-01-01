@@ -5763,7 +5763,8 @@ function createWelcomeScene(opts){
     dragMoved += Math.abs(dx) + Math.abs(dy);
     userRot += dx * 0.0085;
     spinVel = dx * 0.0085;
-    userElev = clamp(userElev - dy * 0.11, -17, 24);
+    // [상세주석] 아래로 끌면 판도 아래쪽으로 기울어 손가락 방향과 같게 움직인다(4.2.2).
+    userElev = clamp(userElev + dy * 0.11, -17, 24);
     ensureLoop();
   });
   function endDrag(){ dragging = false; ensureLoop(); }
@@ -11677,7 +11678,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.2.1";
+const GAME_VERSION = "4.2.2";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

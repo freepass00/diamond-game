@@ -1868,7 +1868,7 @@ function speakVoiceAlert(koText, enText, important, force) {
     // [상세주석] 후보마다 점수를 매겨 가장 경쾌한 목소리를 고른다(동점이면 목록에서 앞선 것)
     // [상세주석] 설정에서 고른 목소리가 목록에 있으면 그 목소리를 쓴다
     const savedVoiceName = G.english ? G.voiceNameEn : G.voiceNameKo;
-    let voice = savedVoiceName ? (langVoices.find(v => v.name === savedVoiceName) || null) : null;
+    let voice = savedVoiceName ? (langVoices.find(v => voiceMatchesSaved(v, savedVoiceName)) || null) : null;
     let bestScore = -1;
     if (!voice) langVoices.forEach(v => {
       const name = String(v.name || "").toLowerCase();
@@ -4089,12 +4089,41 @@ function langVoiceList() {
   try {
     if (!window.speechSynthesis || !window.speechSynthesis.getVoices) return [];
     const seen = new Set();
-    return window.speechSynthesis.getVoices().filter(v => {
+    const list = window.speechSynthesis.getVoices().filter(v => {
       if (!String(v.lang || "").toLowerCase().startsWith(G.english ? "en" : "ko")) return false;
-      if (seen.has(v.name)) return false;
-      seen.add(v.name); return true;
+      const key = voiceKey(v);
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
     });
+    // [상세주석] 기기 기본 목소리를 맨 앞에 두고 나머지는 이름순으로 보여준다
+    list.sort((a, b) => (b.default ? 1 : 0) - (a.default ? 1 : 0)
+      || String(a.name).localeCompare(String(b.name)));
+    return list;
   } catch (e) { return []; }
+}
+// [상세주석] 같은 이름의 목소리가 겹쳐도 구분되게 이름·언어·식별자를 합친 값을 저장 키로 쓴다
+function voiceKey(v) {
+  return String(v.name || "") + "\u0001" + String(v.lang || "") + "\u0001" + String(v.voiceURI || "");
+}
+// [상세주석] 저장된 값이 옛 방식(이름만)이어도 같은 목소리로 알아본다
+function voiceMatchesSaved(v, saved) {
+  return !!saved && (saved === voiceKey(v) || saved === v.name);
+}
+// [상세주석] 목소리를 고르지 않았을 때 자동으로 쓰이는 목소리(경쾌한 이름 우선, 기본 목소리 가산)
+function autoVoice(list) {
+  const brightNames = G.english
+    ? ["google us english", "samantha", "zira", "aria", "jenny"]
+    : ["google", "heami", "yuna", "seoyeon", "sunhi", "유나", "서연", "선희", "혜미"];
+  let best = null, bestScore = -1;
+  list.forEach(v => {
+    const name = String(v.name || "").toLowerCase();
+    let score = 0;
+    brightNames.forEach((n, i) => { if (name.includes(n)) score += 10 - i; });
+    if (name.includes("female") || name.includes("여성")) score += 2;
+    if (v.default) score += 1;
+    if (score > bestScore) { bestScore = score; best = v; }
+  });
+  return best;
 }
 // [상세주석] 음성 속도·목소리를 조절했을 때 들려주는 샘플 음성(음성알림이 꺼져 있어도 들려준다)
 let voiceSampleTimer = 0;
@@ -4114,7 +4143,7 @@ function setVoiceRate(v) {
 // [상세주석] 목소리 종류 선택: -1이면 기본(자동), 그 외에는 목록 번호. 고르면 샘플 음성을 들려준다
 function setVoiceName(idx) {
   const list = langVoiceList();
-  const name = idx >= 0 && list[idx] ? list[idx].name : "";
+  const name = idx >= 0 && list[idx] ? voiceKey(list[idx]) : "";
   if (G.english) { G.voiceNameEn = name; localStorage.setItem("voiceNameEn", name); }
   else { G.voiceNameKo = name; localStorage.setItem("voiceNameKo", name); }
   showSettings();
@@ -4126,11 +4155,24 @@ function showSettings() {
   const voiceList = langVoiceList();
   const savedVoiceName = G.english ? G.voiceNameEn : G.voiceNameKo;
   const escHtml = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const voiceBtns = '<button class="' + (!savedVoiceName ? "sel" : "") + '" style="flex:1 1 40%" onclick="setVoiceName(-1)">'
-    + tr("기본 목소리", "Default voice") + "</button>"
-    + voiceList.map((v, i) => '<button class="' + (savedVoiceName === v.name ? "sel" : "")
+  // [상세주석] 설치된 목소리의 실제 이름과 언어 코드를 보여준다. 기본 목소리가 목록에 있으면
+  // 따로 "기본 목소리" 버튼을 만들지 않고 그 목소리에 (기본)이라고 붙여 중복을 없앤다.
+  // 고른 목소리가 없으면 자동으로 쓰이는 목소리를 선택된 것으로 표시한다.
+  const auto = autoVoice(voiceList);
+  const voiceLabel = v => {
+    let label = String(v.name || "") + (v.lang ? " (" + v.lang + ")" : "");
+    if (v.default) label += tr(" · 기본", " · default");
+    else if (!savedVoiceName && auto && voiceKey(v) === voiceKey(auto)) label += tr(" · 자동", " · auto");
+    return label;
+  };
+  const voiceBtns = (voiceList.length ? "" :
+      '<button class="sel" style="flex:1 1 40%" onclick="setVoiceName(-1)">'
+      + tr("기본 목소리", "Default voice") + "</button>")
+    + voiceList.map((v, i) => '<button class="'
+      + ((savedVoiceName ? voiceMatchesSaved(v, savedVoiceName)
+          : (auto && voiceKey(v) === voiceKey(auto))) ? "sel" : "")
       + '" style="flex:1 1 40%;height:auto;min-height:44px" onclick="setVoiceName(' + i + ')">'
-      + escHtml(v.name) + "</button>").join("");
+      + escHtml(voiceLabel(v)) + "</button>").join("");
   const limits = [0, 10, 15, 20, 25, 30];
   openSheet('<button class="sheet-x" onclick="closeSheet()">✕</button><h2>' + tr("설정", "Settings") + "</h2>"
     + '<div class="secttl">' + tr("👤 내 이름 (온라인에서만 사용)", "👤 My Name (online only)") + "</div>"
@@ -4480,7 +4522,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.0.39";
+const GAME_VERSION = "4.0.40";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;

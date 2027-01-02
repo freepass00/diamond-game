@@ -77,13 +77,15 @@
             color:#2e2015; font-weight:700; border:1px solid rgba(255,255,255,.45);
             box-shadow:0 2px 5px rgba(0,0,0,.18); }
   /* 큰 글씨 차례 안내: 항상 한 줄 고정 높이. 좁은 화면에서는 글자가 조금 작아지고, 그래도 넘치면 말줄임한다. */
-  /* 제한시간 10초 미만 카운트다운: 제목(25px)의 3배, 옅은 노랑 반투명, 7세그먼트 느낌 고정폭 굵은 글씨 */
-  #countdown { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:75px; line-height:1;
+  /* 제한시간 카운트다운 큰 숫자: 크기는 60px로 고정하고 색만 두 단계로 바꾼다(4.2.16), 옅은 노랑 반투명, 고정폭 굵은 글씨 */
+  /* 큰 숫자는 왼쪽 칸 글자와 겹치지 않게 왼쪽 블록 오른쪽 빈 곳(배너 너비 35% 지점)을 중심으로 둔다(4.2.8).
+     차례 안내 줄까지 치고 올라가지 않게 상단 4줄 중 아래 3줄의 세로 중앙(약 66%)에 둔다(4.2.10) */
+  #countdown { position:absolute; left:35%; top:66%; transform:translate(-50%, calc(-50% + 0.05em)); font-size:60px; line-height:1;
                font-family:Roboto, monospace; font-weight:700; letter-spacing:-4px; /* 앱 카운트다운 글씨체(MONOSPACE 굵게)와 맞춤 */
                color:rgba(255,241,160,.75); -webkit-text-stroke:3px rgba(46,32,21,.80); paint-order:stroke fill;
                text-shadow:0 0 3px rgba(46,32,21,.55); /* 진한 갈색 테두리로 어떤 차례 바탕색에서도 숫자가 보이게 한다 */
-               pointer-events:none; display:none; z-index:0; text-align:left; }
-  #bannerTitle { position:relative; z-index:1; height:34px; line-height:34px; font-size:clamp(15px,4.8vw,18px); font-weight:700;
+               pointer-events:none; display:none; z-index:0; text-align:center; } /* 배너 바탕 위, 상단 칸(z-index:1)과 차례 안내(z-index:3) 글자 뒤에 그려 글자를 가리지 않는다(4.2.11). 칸 바탕이 반투명이라 숫자는 비쳐 보인다 */
+  #bannerTitle { position:relative; z-index:3; /* 큰 숫자보다 위에 둬 차례 안내 글자가 가려지지 않게 한다(4.2.9) */ height:34px; line-height:34px; font-size:clamp(15px,4.8vw,18px); font-weight:700;
                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 차례 공(4.1.25): 글자 크기에 맞게 키우고 색을 선명하게 한다.
      제목 줄 높이가 넉넉해 아래가 잘리지 않으며, 작은 반사광만 얹어 색이 흐려지지 않게 한다 */
@@ -176,7 +178,7 @@
   .overlay { position:fixed; left:0; right:0; top:var(--vvtop, 0px);
              height:var(--vvh, 100dvh); background:rgba(40,30,18,.45); z-index:40;
              display:none; align-items:center; justify-content:center;
-             padding:10px 8px; box-sizing:border-box; }
+             padding:10px 8px calc(max(env(safe-area-inset-bottom), 28px) + 10px); box-sizing:border-box; }
   .overlay.open { display:flex; }
   /* 긴 창(설정·게임 방법·대전 방식 등)은 위쪽 정렬·스크롤을 유지한다 */
   .overlay.long { align-items:flex-start; }
@@ -185,10 +187,18 @@
            max-height:calc(var(--vvh, 100dvh) - 20px);
            border-radius:20px; padding:18px 16px; }
   /* 긴 창은 아래 고정 확인 막대 자리만큼 아래 여백을 둔다 */
-  .sheet.long { padding-bottom:calc(env(safe-area-inset-bottom) + 96px); }
+  .sheet.long { padding-bottom:calc(max(env(safe-area-inset-bottom), 28px) + 96px); }
+  /* 링크 창은 높이를 300px로 고정하고, ✕ 전용 줄 아래에 버튼 영역을 둬 겹치지 않게 한다(4.2.18).
+     화면이 아주 낮을 때만 보이는 높이까지 줄고, 그때도 ✕ 줄과 확인 버튼은 따로 남는다. */
+  .sheet.link { height:min(300px, calc(var(--vvh, 100dvh) - 20px)); max-height:min(300px, calc(var(--vvh, 100dvh) - 20px));
+                display:flex; flex-direction:column; overflow:auto; }
+  .sheet.link .sheet-x { position:static; float:none; align-self:flex-end; flex:0 0 40px; }
+  .link-sheet { flex:1 1 auto; min-height:118px; width:100%; box-sizing:border-box;
+                display:flex; flex-direction:column; justify-content:center; text-align:center; padding:6px 0 8px; }
+  .sheet.link .dlgbtns { flex:0 0 auto; }
   /* 방 참가: 키보드가 올라오면 취소·참가 버튼만 키보드 바로 위에 고정한다 */
   .overlay.kb-open .join-btns { position:fixed; left:50%; transform:translateX(-50%);
-               bottom:calc(var(--kb, 0px) + 8px); width:min(544px, calc(100% - 16px));
+               bottom:calc(var(--kb, 0px) + max(env(safe-area-inset-bottom), 28px) + 8px); width:min(544px, calc(100% - 16px));
                margin:0; z-index:41; }
   .sheet h2 { margin:0 0 12px; font-size:18px; text-align:center; }
   /* 설정 창: 오른쪽 위 닫기(✕)는 스크롤해도 위에 붙어 있는다 */
@@ -198,7 +208,7 @@
   /* 확인·취소 막대는 앱처럼 화면 맨 아래에 고정한다(창 중간에 떠 보이지 않게) */
   /* 확인 막대는 키보드 높이(--kb)만큼 올려 키보드 위에 보이게 한다 */
   .sticky-ok { position:fixed; left:50%; transform:translateX(-50%); bottom:var(--kb, 0px); width:min(560px,100%);
-               margin:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px); z-index:41;
+               margin:0; padding:12px 16px calc(max(env(safe-area-inset-bottom), 28px) + 12px); z-index:41;
                background:rgba(250,243,228,.55); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); border-top:1px solid rgba(225,210,180,.7); }
   /* 확인 버튼은 선택 버튼의 노란색과 구분되게 옅은 연두색으로, 너무 튀지 않게 */
   .dlgbtns.sticky-ok .primary { background:linear-gradient(#e3ecc9,#cddca9); border-color:#8aa15c; }
@@ -407,7 +417,7 @@
     padding:0 18px; pointer-events:none; }
   #welcome .whint { font-size:13.5px; color:rgba(255,240,214,.72); letter-spacing:.03em;
     text-shadow:0 1px 8px rgba(0,0,0,.85); pointer-events:none; }
-  #welcome .wbtns { display:flex; gap:10px; pointer-events:auto; }
+  #welcome .wbtns { display:flex; gap:10px; pointer-events:auto; flex-wrap:wrap; justify-content:center; }
   #welcome .wbtns button { appearance:none; border:1px solid rgba(232,185,106,.45);
     background:rgba(26,17,9,.55); color:#fff7e8; font:inherit; font-size:15px; font-weight:700;
     letter-spacing:.03em; min-height:46px; min-width:46px; padding:10px 20px; border-radius:999px;
@@ -461,6 +471,9 @@
     body.buttons-hidden:not(.layout-stack):not(.force-landscape) #banner { height:auto; }
     body:not(.layout-stack):not(.force-landscape) #bannerTitle {
       height:40px; line-height:40px; font-size:clamp(18px,2.8dvh,22px); }
+    /* 6줄 배치에서는 왼쪽 블록이 따로 없어 큰 숫자를 기존 왼쪽 위치에 둔다(4.2.8) */
+    body:not(.layout-stack):not(.force-landscape) #countdown {
+      left:10px; transform:translateY(calc(-50% + 0.05em)); }
     body:not(.layout-stack):not(.force-landscape) #bannerGrid {
       grid-template-columns:minmax(0,1fr) !important;
       grid-template-rows:repeat(6, clamp(24px,4dvh,36px)); gap:5px; margin-top:6px;
@@ -511,6 +524,8 @@
     body.layout-side.buttons-hidden:not(.force-landscape) #banner { height:auto; }
     body.layout-side:not(.force-landscape) #bannerTitle {
       height:40px; line-height:40px; font-size:clamp(18px,2.8dvh,22px); }
+    body.layout-side:not(.force-landscape) #countdown {
+      left:10px; transform:translateY(calc(-50% + 0.05em)); }
     body.layout-side:not(.force-landscape) #bannerGrid {
       grid-template-columns:minmax(0,1fr) !important;
       grid-template-rows:repeat(6, clamp(24px,4dvh,36px)); gap:5px; margin-top:6px;
@@ -538,6 +553,7 @@
     /* 오른쪽 열이 시스템 버튼에 붙어 잘리지 않게 오른쪽 여백을 최소 42px 확보한다(4.1.17) */
     body { padding-right:max(42px, calc(env(safe-area-inset-right) + 10px)); }
     body #banner { height:auto; padding:5px 6px 6px; }
+    body #countdown { left:10px; transform:translateY(calc(-50% + 0.05em)); }
     body #bannerTitle { height:30px; line-height:30px; font-size:16px; }
     body #bannerGrid {
       grid-template-columns:minmax(0,1fr) !important;
@@ -563,6 +579,7 @@
   /* 가로 고정으로 화면을 돌린 경우도 핸드폰 가로와 같은 6줄로 보여준다(4.1.16).
      돌린 화면에서는 dvh가 실제 세로 높이라 고정 px로 잡는다 */
   body.force-landscape #banner { height:auto; padding:5px 6px 6px; }
+  body.force-landscape #countdown { left:10px; transform:translateY(calc(-50% + 0.05em)); }
   body.force-landscape #bannerTitle { height:30px; line-height:30px; font-size:16px; }
   body.force-landscape #bannerGrid {
     grid-template-columns:minmax(0,1fr) !important;
@@ -583,6 +600,25 @@
   body.force-landscape.buttons-hidden #bannerGrid {
     grid-template-rows:repeat(6, 18px); gap:2px; margin-top:3px; font-size:12.5px; }
   body.force-landscape.buttons-hidden .bannerCell { height:100%; line-height:1.15; padding:0 8px; }
+
+  /* 상단 표시 보이기/감추기(4.2.22): 버튼을 상단 표시창 위 오른쪽 전용 줄로 옮겨
+     첫 줄(차례 안내) 글씨를 가리지 않는다. 아래 정보 줄들만 접고 첫 줄은 남긴다.
+     색·투명도는 아래 버튼 감추기 토글(#buttonToggleBtn)과 같게 맞춘다 */
+  #bannerToggleRow { display:flex; justify-content:flex-end; align-items:center;
+    height:28px; margin-top:2px; }
+  #bannerFirstRow { position:relative; z-index:3; }
+  #bannerToggleBtn { width:52px; flex:none; height:28px; padding:0 4px; border-radius:999px;
+    font-size:12px; color:rgba(90,61,30,.55); background:rgba(245,231,205,.28);
+    border:1px solid rgba(255,255,255,.40); box-shadow:0 2px 8px rgba(0,0,0,.08);
+    backdrop-filter:blur(6px); }
+  body.banner-hidden #banner { height:auto !important; }
+  body.banner-hidden #bannerGrid, body.banner-hidden #countdown { display:none !important; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    #bannerToggleRow { height:24px; }
+    #bannerToggleBtn { width:50px; height:24px; font-size:11px; }
+  }
+  body.force-landscape #bannerToggleRow { height:24px; }
+  body.force-landscape #bannerToggleBtn { width:50px; height:24px; font-size:11px; }
 </style>
 </head>
 <!-- [상세주석] 화면 요소 <body> 시작 -->
@@ -596,11 +632,13 @@
   <button id="langBtn">Eng</button>
   <!-- [상세주석] 화면 요소 <div> 시작 -->
   <div id="subtitle">Chinese Checkers</div>
+  <!-- 상단 표시 감추기/보이기 버튼: 표시창 위 오른쪽에 둬 차례 안내 글씨를 가리지 않는다(4.2.22) -->
+  <div id="bannerToggleRow"><button id="bannerToggleBtn" type="button"></button></div>
 </header>
 <!-- [상세주석] 화면 요소 <div> 시작 -->
 <div id="banner">
   <!-- 큰 글씨 차례 안내(별도 한 줄) -->
-  <div id="bannerTitle"></div>
+  <div id="bannerFirstRow"><div id="bannerTitle"></div></div>
   <!-- 작은 정보 고정 그리드(3행x2열): 1행 모드/도착, 2행 [제한]·이동·경과/승률, 3행 [방번호]·색별 이름/무르기 -->
   <div id="countdown"></div>
   <div id="bannerGrid">
@@ -5718,19 +5756,57 @@ function createWelcomeScene(opts){
   var progress = reduceMotion ? 1 : 0;
   var userRot = 0, userElev = 0, spinVel = 0;
   var dragging = false, lastPX = 0, lastPY = 0, dragMoved = 0;
+  // [상세주석] 다시 보기 확대(4.2.3): 핀치·버튼으로 100~350% 확대하고 가운데 % 버튼으로 초기화한다.
+  var userZoom = 1, zoomTarget = 1;
+  var pointers = {}, pinchDist = 0, pinchZoom = 1;
+  var zoomOutBtn = null, zoomResetBtn = null, zoomInBtn = null;
 
   function easeInOutCubic(t){ return t<0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; }
   function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
 
+  function setZoom(z, immediate){
+    zoomTarget = clamp(z, 1, 3.5);
+    if (immediate) userZoom = zoomTarget;
+    updateZoomUI();
+    ensureLoop();
+  }
+  function updateZoomUI(){
+    if (zoomResetBtn) zoomResetBtn.textContent = Math.round(zoomTarget*100) + "%";
+  }
+  // [상세주석] 확대 버튼 3개(−, %, +)를 다시 보기 버튼 앞에 끼워 넣는다. 재생이 끝난 뒤에만 보인다.
+  if (replayBtn && replayBtn.parentNode){
+    function makeZoomBtn(text, label){
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = text;
+      b.setAttribute("aria-label", label); b.title = label;
+      b.style.minWidth = "46px"; b.style.padding = "10px 14px";
+      return b;
+    }
+    zoomOutBtn = makeZoomBtn("−", labels.zoomOut || "축소");
+    zoomResetBtn = makeZoomBtn("100%", labels.zoomReset || "확대 초기화");
+    zoomInBtn = makeZoomBtn("+", labels.zoomIn || "확대");
+    var btnRow = replayBtn.parentNode;
+    btnRow.insertBefore(zoomOutBtn, replayBtn);
+    btnRow.insertBefore(zoomResetBtn, replayBtn);
+    btnRow.insertBefore(zoomInBtn, replayBtn);
+    zoomOutBtn.addEventListener("click", function(e){ e.stopPropagation(); setZoom(zoomTarget/1.25); });
+    zoomResetBtn.addEventListener("click", function(e){ e.stopPropagation(); setZoom(1); });
+    zoomInBtn.addEventListener("click", function(e){ e.stopPropagation(); setZoom(zoomTarget*1.25); });
+  }
   function setPlayingUI(){
     skipBtn.hidden = !playing;
     replayBtn.hidden = !interactive;
     closeBtn.hidden = !interactive;
+    var showZoom = interactive && !playing;
+    if (zoomOutBtn) zoomOutBtn.hidden = !showZoom;
+    if (zoomResetBtn) zoomResetBtn.hidden = !showZoom;
+    if (zoomInBtn) zoomInBtn.hidden = !showZoom;
+    updateZoomUI();
     skipBtn.textContent = labels.skip || "건너뛰기";
     replayBtn.textContent = labels.replay || "↻ 다시 보기";
     closeBtn.textContent = labels.close || "닫기";
     hint.textContent = playing ? (labels.tapHint || "화면을 누르면 건너뜁니다")
-                               : (labels.dragHint || "끌어서 판을 돌려 보세요");
+                               : (labels.dragHint || "끌어서 돌리고, 두 손가락으로 확대해 보세요");
     stage.classList.toggle("done", interactive && !playing);
   }
   function finish(){
@@ -5741,6 +5817,7 @@ function createWelcomeScene(opts){
   function replay(){
     if (!interactive || closed) return;
     userRot = 0; userElev = 0; spinVel = 0;
+    userZoom = 1; zoomTarget = 1; pointers = {};
     startAt = performance.now();
     playing = true; progress = 0; setPlayingUI();
     ensureLoop();
@@ -5749,14 +5826,34 @@ function createWelcomeScene(opts){
   replayBtn.addEventListener("click", function(e){ e.stopPropagation(); replay(); });
   closeBtn.addEventListener("click", function(e){ e.stopPropagation(); closeWelcome(); });
 
+  function pointerList(){
+    return Object.keys(pointers).map(function(id){ return pointers[id]; });
+  }
   stage.addEventListener("pointerdown", function(e){
     if (playing){ finish(); return; }
     if (!interactive) return;
-    dragging = true; dragMoved = 0; lastPX = e.clientX; lastPY = e.clientY; spinVel = 0;
+    pointers[e.pointerId] = {x:e.clientX, y:e.clientY};
+    var pts = pointerList();
+    if (pts.length === 2){
+      // [상세주석] 두 손가락이 닿으면 돌리기를 멈추고 핀치 확대를 시작한다(4.2.3).
+      dragging = false; spinVel = 0;
+      pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchZoom = zoomTarget;
+    } else if (pts.length === 1){
+      dragging = true; dragMoved = 0; lastPX = e.clientX; lastPY = e.clientY; spinVel = 0;
+    }
     ensureLoop();
     stage.setPointerCapture && e.pointerId !== undefined && stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener("pointermove", function(e){
+    if (!pointers[e.pointerId]) return;
+    pointers[e.pointerId] = {x:e.clientX, y:e.clientY};
+    var pts = pointerList();
+    if (pts.length >= 2){
+      var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchDist > 0) setZoom(pinchZoom * d / pinchDist, true);
+      return;
+    }
     if (!dragging) return;
     var dx = e.clientX - lastPX, dy = e.clientY - lastPY;
     lastPX = e.clientX; lastPY = e.clientY;
@@ -5767,9 +5864,25 @@ function createWelcomeScene(opts){
     userElev = clamp(userElev + dy * 0.11, -17, 24);
     ensureLoop();
   });
-  function endDrag(){ dragging = false; ensureLoop(); }
+  function endDrag(e){
+    if (e && e.pointerId !== undefined) delete pointers[e.pointerId];
+    var pts = pointerList();
+    if (pts.length === 1){
+      // [상세주석] 핀치에서 한 손가락만 남으면 그 자리부터 이어서 돌릴 수 있게 기준을 맞춘다.
+      dragging = true; lastPX = pts[0].x; lastPY = pts[0].y; spinVel = 0;
+    } else {
+      dragging = false;
+    }
+    ensureLoop();
+  }
   stage.addEventListener("pointerup", endDrag);
   stage.addEventListener("pointercancel", endDrag);
+  // [상세주석] PC에서는 마우스 스크롤로도 확대/축소한다(4.2.3).
+  stage.addEventListener("wheel", function(e){
+    if (!interactive || playing) return;
+    e.preventDefault();
+    setZoom(zoomTarget * (e.deltaY < 0 ? 1.12 : 1/1.12));
+  }, {passive:false});
   function onKeyDown(e){
     if (closed) return;
     if (e.code === "Escape"){ e.preventDefault(); closeWelcome(); return; }
@@ -5826,7 +5939,12 @@ function createWelcomeScene(opts){
 
       var elevDeg = 25 + 15*e + userElev;
       var elev = elevDeg*Math.PI/180;
-      var dist = frameDistance() * (1.16 - 0.16*e);
+      // [상세주석] 버튼 확대는 부드럽게 따라가고, 핀치는 즉시 반영된다(4.2.3).
+      if (Math.abs(zoomTarget - userZoom) > 0.001){
+        userZoom += (zoomTarget - userZoom) * 0.22;
+        if (Math.abs(zoomTarget - userZoom) <= 0.001) userZoom = zoomTarget;
+      }
+      var dist = frameDistance() * (1.16 - 0.16*e) / userZoom;
       camera.position.set(0, Math.sin(elev)*dist, Math.cos(elev)*dist);
       camera.lookAt(0, 0.7, 0);
 
@@ -5840,7 +5958,7 @@ function createWelcomeScene(opts){
       titleWrap.style.transform = "translateY(" + (16*(1-titleE)).toFixed(1) + "px)";
 
       renderer.render(scene, camera);
-      if (playing || dragging || Math.abs(spinVel) > 0.00004) ensureLoop();
+      if (playing || dragging || Math.abs(spinVel) > 0.00004 || Math.abs(zoomTarget - userZoom) > 0.001) ensureLoop();
     }catch(err){
       if (errorBox){
         errorBox.style.display = "block";
@@ -6720,7 +6838,7 @@ for (let q = -8; q <= 8; q++) for (let r = -8; r <= 8; r++) {
 const holeSet = new Set(holes.map(key));
 
 // [상세주석] 웹 게임 전체 상태를 담는 객체
-// [상세주석] PC 여부 판단(마우스 있는 큰 화면). PC 목소리는 같은 숫자여도 느리게 들려 기본·최대 속도를 폰보다 높게 잡는다
+// [상세주석] PC 여부 판단(마우스 있는 큰 화면). PC 목소리는 같은 숫자여도 느리게 들려 최대 속도를 폰보다 높게 잡는다(최초 기본값은 모두 150%)
 function isPcVoice() { return !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches && window.innerWidth >= 900); }
 // [상세주석] 음성 속도 최대값(퍼센트. PC 360, 폰·태블릿 200)
 function voiceRateMax() { return isPcVoice() ? 360 : 200; }
@@ -6783,8 +6901,8 @@ const G = {
   moveSound: localStorage.getItem("moveSound") !== "0",
   // [상세주석] 음성알림 켜기 여부(기본 켜기, 효과음과 별개로 저장)
   voiceAlert: localStorage.getItem("voiceAlert") !== "0",
-  // [상세주석] 음성 속도(퍼센트. PC는 기본 220·최대 360, 폰·태블릿은 기본 150·최대 200. 저장값이 있으면 우선하되 새 최대값을 넘으면 최대값으로 맞춘다)
-  voiceRatePct: (() => { const saved = localStorage.getItem("voiceRatePct"); const def = isPcVoice() ? 220 : 150; return Math.min(voiceRateMax(), Math.max(100, parseInt(saved || String(def), 10) || def)); })(),
+  // [상세주석] 음성 속도(퍼센트. 최초 기본값은 PC·폰·태블릿 모두 150, 최대 PC 360·폰·태블릿 200. 사용자가 바꾼 저장값이 있으면 우선하되 새 최대값을 넘으면 최대값으로 맞춘다)
+  voiceRatePct: (() => { const saved = localStorage.getItem("voiceRatePct"); const def = 150; return Math.min(voiceRateMax(), Math.max(100, parseInt(saved || String(def), 10) || def)); })(),
   // [상세주석] 고른 목소리 이름(한국어/영어 따로 저장, 빈 값이면 경쾌한 목소리를 자동으로 고른다)
   voiceNameKo: localStorage.getItem("voiceNameKo") || "",
   voiceNameEn: localStorage.getItem("voiceNameEn") || "",
@@ -6807,8 +6925,11 @@ const G = {
   boardTiltY: Math.min(30, Math.max(-30, parseInt(localStorage.getItem("boardTiltY3d") || "0", 10) || 0)),
   // [상세주석] 버튼 감추기 상태(감추면 시작/멈춤·무르기만 남고 판과 상단 표시가 커진다)
   buttonsHidden: localStorage.getItem("buttonsHidden") === "1",
+  // [상세주석] 상단 표시 감추기 상태(버튼은 표시창 위 오른쪽, 첫 줄 차례 안내는 남기고 아래 정보 줄들만 접는다, 4.2.22)
+  bannerHidden: localStorage.getItem("bannerHidden") === "1",
   // [상세주석] 애니메이션 한 칸 이동 시간(밀리초, 설정 슬라이더 값)
-  animSegMs: parseInt(localStorage.getItem("animSegMs") || "380", 10),
+  // [상세주석] 애니메이션 한 칸 이동 시간(밀리초. 최초 기본값 500=0.50초/칸, 사용자가 바꾼 저장값이 있으면 그 값을 쓴다)
+  animSegMs: parseInt(localStorage.getItem("animSegMs") || "500", 10),
   // [상세주석] 온라인 3인 대전 여부
   onlineThree: false, guestColors: {}, pendingAssign: "", rosterJoined: "R", manualRotDeg: 0, displayRotDeg: 0,
   // [상세주석] 화면유지 켜기 여부
@@ -7431,6 +7552,8 @@ function newGame() {
   // [상세주석] 새 게임에서는 시작 음성 기록도 초기화해 방장·참가자 모두 다음 시작 때 다시 안내한다
   G.startVoiceSpoken = false;
   G.started = false; G.paused = true;
+  // 멈춤 후 대전 방식을 바꾸거나 새 게임을 준비하면 이전 제한시간 잔여값을 지워 큰 숫자가 남아 있지 않게 한다(4.2.14)
+  G.turnDeadlineAt = 0; G.pauseRemaining = 0;
   refreshTurnTimer();
   updateUI();
   // [상세주석] 조건을 검사해 해당할 때만 아래 블록을 실행한다.
@@ -8610,14 +8733,15 @@ function checkHurryVoice() {
 }
 function updateCountdown() {
   const el = $("countdown");
-  // 카운트다운 숫자 단계: 10초 미만 가장 크고 진하게, 15초 미만 기존 크기·색상, 그 외 제한시간 있을 때 작고 흐리게
+  // AI끼리 대전에서는 상단 큰 제한시간 숫자를 표시하지 않는다(4.2.13)
+  if (G.aiVsAi) { el.style.display = "none"; return; }
+  // 카운트다운 숫자 단계: 크기는 60px로 고정하고, 색만 1단계(10초 이상 은은)·2단계(10초 미만 진하게) 두 단계로 바꾼다(4.2.16)
   const setTier = (remainMs) => {
-    // 세 단계 모두 같은 왼쪽 기준점(left:10px)에서 시작한다. 3단계 큰 숫자는 오른쪽으로 20px(기준 보정 8px+뒤쪽 3mm 약 12px) 옮겨 1·2단계보다 뒤쪽에 표시하고 더 진하게 한다
+    // 두 단계 모두 같은 중심점(왼쪽 블록 오른쪽 빈 곳, 배너 너비 35%)과 아래 3줄 세로 중앙에 고정해 단계가 바뀌어도 흔들리지 않게 한다(4.2.10). 위치는 CSS가 정한다
     // 숫자에 진한 갈색 테두리를 둘러 어떤 바탕색에서도 보이게 하고, 노란 말 차례일 때만 노란 바탕에 묻히지 않게 조금 더 진한 주황으로 바꾼다
     const yellowTurn = G.turn === YELLOW;
-    if (remainMs < 10000) { el.style.fontSize = "100px"; el.style.transform = "translate(20px, calc(-50% + 5px))"; el.style.color = yellowTurn ? "rgba(255,128,0,.90)" : "rgba(255,236,130,.85)"; el.style.webkitTextStroke = "3px rgba(46,32,21,.90)"; el.style.textShadow = "0 0 5px rgba(46,32,21,.65)"; }
-    else if (remainMs < 15000) { el.style.fontSize = "75px"; el.style.transform = "translateY(calc(-50% + 4px))"; el.style.color = yellowTurn ? "rgba(255,140,0,.80)" : "rgba(255,241,160,.75)"; el.style.webkitTextStroke = "3px rgba(46,32,21,.80)"; el.style.textShadow = "0 0 3px rgba(46,32,21,.55)"; }
-    else { el.style.fontSize = "60px"; el.style.transform = "translateY(calc(-50% + 3px))"; el.style.color = yellowTurn ? "rgba(255,140,0,.55)" : "rgba(255,241,160,.50)"; el.style.webkitTextStroke = "2px rgba(46,32,21,.55)"; el.style.textShadow = "0 0 2px rgba(46,32,21,.40)"; }
+    if (remainMs < 10000) { el.style.fontSize = "60px"; el.style.color = yellowTurn ? "rgba(255,140,0,.88)" : "rgba(255,241,160,.85)"; el.style.webkitTextStroke = "3px rgba(46,32,21,.88)"; el.style.textShadow = "0 0 3px rgba(46,32,21,.55)"; }
+    else { el.style.fontSize = "60px"; el.style.color = yellowTurn ? "rgba(255,140,0,.66)" : "rgba(255,241,160,.64)"; el.style.webkitTextStroke = "3px rgba(46,32,21,.64)"; el.style.textShadow = "0 0 3px rgba(46,32,21,.40)"; } // 1단계(10초 이상)는 색톤을 조금 낮춰 은은하게 보이게 한다(4.2.12)
   };
   const idleSec = idleCounterSec();
   if (idleSec >= 0) {
@@ -8626,11 +8750,15 @@ function updateCountdown() {
     el.style.display = "block";
     return;
   }
-  // 멈춤 중에도 남은 초를 그대로 보여준다. 제한시간이 있으면 항상 남은 초 숫자를 표시한다(없음이면 표시 없음)
-  const remain = (G.started && !G.gameOver && !G.waitingOpponent && G.timeLimitSec > 0)
-    ? (G.paused ? G.pauseRemaining
-                : G.turnDeadlineAt ? G.turnDeadlineAt - Date.now() : -1)
-    : -1;
+  // 제한시간이 있으면 게임이 시작된 뒤 멈춤·AI 차례·상대 대기 중에도 큰 숫자를 보여준다(없음·종료면 표시 없음, 4.2.7)
+  // 시작 전(멈춤 후 대전 방식을 바꾼 새 준비 화면 포함)에는 이전 큰 숫자가 남아 있지 않게 표시하지 않는다(4.2.14)
+  // 마감 시각이 아직 없으면 제한시간 전체 초를 보여준다
+  let remain = -1;
+  if (G.started && G.timeLimitSec > 0 && !G.gameOver) {
+    if (G.paused && G.pauseRemaining > 0) remain = G.pauseRemaining;
+    else if (!G.paused && G.turnDeadlineAt) remain = Math.max(0, G.turnDeadlineAt - Date.now());
+    else remain = G.timeLimitSec * 1000;
+  }
   if (remain >= 0) {
     el.textContent = String(Math.floor(remain / 1000));
     setTier(remain);
@@ -10607,6 +10735,23 @@ function updateButtonToggleLabel() {
   if (btn) btn.textContent = G.buttonsHidden
     ? tr("버튼 보이기", "Show buttons") : tr("버튼 감추기", "Hide buttons");
 }
+// [상세주석] 상단 표시 보이기/감추기: 표시창 위 오른쪽 버튼으로 아래 정보 줄들만 접고 첫 줄(차례 안내)은 남겨 판을 키운다(4.2.22)
+function updateBannerToggleLabel() {
+  const btn = $("bannerToggleBtn");
+  if (!btn) return;
+  btn.textContent = G.bannerHidden ? tr("보이기", "Show") : tr("감추기", "Hide");
+  btn.title = G.bannerHidden
+    ? tr("상단 표시 보이기", "Show top display") : tr("상단 표시 감추기", "Hide top display");
+  btn.setAttribute("aria-label", btn.title);
+  btn.setAttribute("aria-expanded", G.bannerHidden ? "false" : "true");
+}
+function setBannerHidden(hidden) {
+  G.bannerHidden = !!hidden;
+  localStorage.setItem("bannerHidden", G.bannerHidden ? "1" : "0");
+  document.body.classList.toggle("banner-hidden", G.bannerHidden);
+  updateBannerToggleLabel();
+  resize();
+}
 let buttonsSlideTimer = 0;
 function setButtonsHidden(hidden, animate) {
   G.buttonsHidden = !!hidden;
@@ -10650,7 +10795,9 @@ function setButtonsHidden(hidden, animate) {
 }
 // [상세주석] 화면 전체(버튼 글자/배너/보드)를 현재 상태로 갱신한다
 function updateUI() {
+  updateCountdown(); // 제한시간 숫자가 시작·설정 변경 직후에도 바로 보이게 한다(4.2.7)
   updateButtonToggleLabel();
+  updateBannerToggleLabel();
   $("title").textContent = tr("다이아몬드 게임", "Diamond Game");
   $("title").style.fontFamily = G.english ? "Georgia, serif" : "";
   $("langBtn").textContent = G.english ? "한글" : "Eng";
@@ -10660,6 +10807,11 @@ function updateUI() {
   const canRotate = !G.started || G.paused || G.gameOver;
   $("rotateBtn").disabled = !canRotate;
   $("rotateBtn").style.opacity = canRotate ? "1" : "0.45";
+  // 대전 진행 중에는 판 돌리기처럼 대전 방식·새 게임도 누를 수 없게 한다(멈춤·종료 후 가능, 4.2.20)
+  $("modeBtn").disabled = !canRotate;
+  $("modeBtn").style.opacity = canRotate ? "1" : "0.45";
+  $("newBtn").disabled = !canRotate;
+  $("newBtn").style.opacity = canRotate ? "1" : "0.45";
   $("modeBtn").textContent = tr("🎮  대전 방식", "🎮  Match Type");
   $("newBtn").textContent = tr("✨  새 게임", "✨  New Game");
   $("undoBtn").textContent = tr("↩️  무르기", "↩️  Undo");
@@ -10736,10 +10888,11 @@ function openSheet(html, kind) {
   // [상세주석] 대전 방식, 또는 내용이 화면보다 긴 창)만 위쪽 정렬에 아래 고정 막대를 쓴다(4.0.32)
   const sheetEl = $("sheet"), overlayEl = $("overlay");
   sheetEl.classList.remove("long"); overlayEl.classList.remove("long");
+  sheetEl.classList.toggle("link", sheetKind === "link");
   overlayEl.classList.add("open");
   const availH = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
-  const isLong = sheetKind === "settings" || sheetKind === "mode" || sheetKind === "help"
-      || sheetEl.scrollHeight > availH - 24;
+  const isLong = sheetKind !== "link" && (sheetKind === "settings" || sheetKind === "mode" || sheetKind === "help"
+      || sheetEl.scrollHeight > availH - 24);
   const btnRows = sheetEl.querySelectorAll(".dlgbtns");
   btnRows.forEach(r => r.classList.remove("sticky-ok"));
   if (isLong) {
@@ -11105,7 +11258,7 @@ function speakVoiceSample() {
 }
 // [상세주석] 음성 속도 슬라이더: 값을 저장하고 잠깐 뒤 샘플 음성으로 확인하게 한다
 function setVoiceRate(v) {
-  G.voiceRatePct = Math.min(voiceRateMax(), Math.max(100, parseInt(v, 10) || (isPcVoice() ? 220 : 150)));
+  G.voiceRatePct = Math.min(voiceRateMax(), Math.max(100, parseInt(v, 10) || 150));
   localStorage.setItem("voiceRatePct", String(G.voiceRatePct));
   const el = document.getElementById("voiceRateVal");
   if (el) el.textContent = G.voiceRatePct + "%";
@@ -11536,6 +11689,7 @@ function setHints(v) {
 }
 // [상세주석] `confirmNewGame` 관련 값/처리(confirm New Game)
 function confirmNewGame() {
+  if (G.started && !G.paused && !G.gameOver) return; // 대전 진행 중에는 새 게임을 막는다(4.2.20)
   openSheet("<h2>" + tr("새 게임", "New Game") + "</h2>"
     + '<div style="text-align:center;font-size:16px">'
     + tr("지금 게임을 끝내고 새로 시작할까요?", "End this game and start a new one?")
@@ -11623,20 +11777,20 @@ function showHelp() {
   const ko = [
     ["목표", "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다.\n출발 진영은 주황 점선 링이 돌고, 도착 진영에는 차례 색 실선 링과 큰 깃발이 서 있습니다. 확대해서 깃발이 화면 밖이면 가장자리에 깃발과 방향 화살표가 뜹니다. 도착 표시는 반투명이라 도착한 말이 가려지지 않습니다.\n공유 모서리에 상대 말이 있어도 승리는 막히지 않습니다.\n2인전에서는 ‘후공 마지막 한 수’ 규칙이 기본으로 켜져 있습니다. 선공이 먼저 완주하면, 후공이 한 수로 완주할 수 있을 때만 후공에게 마지막 한 수를 줍니다. 후공이 그 수에 완주하면 무승부, 못하면 선공이 이깁니다. 후공이 한 수로 완주할 수 없으면 바로 선공이 이깁니다. 후공이 먼저 완주하면 즉시 후공이 이깁니다. 설정에서 끌 수 있고, 온라인에서는 방장 설정을 따릅니다.\n상단 오른쪽 첫 줄 ‘남은수’는 각 색 전체 말(10·15·17개)이 목표 집에 다 들어가려면 최소 몇 수 남았는지, 현재 배치를 점프 발판으로 반영해 추정한 값입니다. 상대가 길을 막으면 실제 수는 늘어날 수 있습니다.\n둘째 줄 ‘승률’은 이 남은수를 기준으로 계산합니다. 남은수가 적은 쪽이 높게 나오고, 차례인 쪽이 조금 유리하게 반영됩니다."],
     ["말 움직이기", "내 말을 누르면 갈 수 있는 곳이 초록으로 표시됩니다. 옆 칸 이동과 연쇄 점프가 됩니다.\n뛰어넘어도 상대 말은 잡히지 않습니다.\n다른 색 진영 첫 줄보다 안쪽에는 최종 도착할 수 없습니다. 지나가기는 됩니다.\n17개 대전의 추가 말은 앞줄 또는 추가 칸으로만 도착합니다."],
-    ["시작과 제한시간", "대전 방식은 멈춤 상태에서만 바꿀 수 있습니다. 4인 대전은 마주 보는 진영 두 쌍을 쓰고 나머지 한 쌍은 비우며, 빨강·파랑·노랑·초록이 말 10개씩으로 시계 방향으로 차례를 돕니다. 대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다. 대전 방식 4번째 ‘AI끼리 대전’은 빨강·파랑·노랑 AI 3인이 말 15개씩으로, 모두 설정에서 고른 난이도의 AI가 자동으로 두며, 시작/멈춤으로 멈추거나 이어서 볼 수 있습니다.\n▶ 시작을 눌러야 게임이 시작되고, 선공자를 음성으로 알려줍니다. 첫수를 두기 전에는 멈춤 상태에서 상단 선공 표시를 눌러 선공자를 바꿀 수 있습니다(온라인은 방장만).\n시작 버튼은 멈춤에서 이어서 시작하고, 대전이 끝난 뒤에는 새 게임을 바로 시작합니다. 새 게임 버튼은 진행 중인 대전을 버리고 처음 배치로 되돌릴 때 누릅니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간이 있으면 왼쪽 위에 남은 초 숫자가 항상 표시됩니다. 15초 미만에서는 커지고, 10초 미만에서는 더 크고 진해집니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
+    ["시작과 제한시간", "대전 방식은 멈춤 상태에서만 바꿀 수 있습니다. 4인 대전은 마주 보는 진영 두 쌍을 쓰고 나머지 한 쌍은 비우며, 빨강·파랑·노랑·초록이 말 10개씩으로 시계 방향으로 차례를 돕니다. 대전 방식을 고른 뒤 말 색을 고릅니다. AI전은 내 색, 한 폰 대전은 먼저 두는 색입니다. 대전 방식 4번째 ‘AI끼리 대전’은 빨강·파랑·노랑 AI 3인이 말 15개씩으로, 모두 설정에서 고른 난이도의 AI가 자동으로 두며, 시작/멈춤으로 멈추거나 이어서 볼 수 있습니다.\n▶ 시작을 눌러야 게임이 시작되고, 선공자를 음성으로 알려줍니다. 첫수를 두기 전에는 멈춤 상태에서 상단 선공 표시를 눌러 선공자를 바꿀 수 있습니다(온라인은 방장만).\n시작 버튼은 멈춤에서 이어서 시작하고, 대전이 끝난 뒤에는 새 게임을 바로 시작합니다. 새 게임 버튼은 멈춤 상태나 대전이 끝난 뒤에 눌러 처음 배치로 되돌릴 때 씁니다. 대전이 진행 중일 때는 판 돌리기처럼 새 게임과 대전 방식 버튼을 누를 수 없습니다.\n멈춘 시간은 경과 시간에서 빠집니다.\n제한시간이 있으면 상단 왼쪽 칸 오른쪽 빈 곳에 남은 초 큰 숫자가 상단 글자 뒤에 표시되어 글자를 가리지 않습니다(시작 전과 AI끼리 대전에서는 표시하지 않습니다). 10초 미만에서는 색이 조금 진해지고 크기는 바뀌지 않습니다.\n제한시간 ‘없음’이면 시간 초과로 차례가 넘어가지 않습니다. 1분 넘게 두지 않으면 음성과 큰 숫자로 알린 뒤 멈춤으로 바뀝니다."],
     ["온라인 대전", "방 번호를 알려주거나 입력해 참가합니다. 참가하면 배정받은 내 말 색상을 알려줍니다.\n제한시간·힌트·선공·후공 마지막 한 수 규칙은 방장 설정을 따르며 참가자는 바꿀 수 없습니다.\n상대 버전은 방번호 옆에 표시되며, 다르면 알려줍니다. 양쪽 모두 같은 버전을 써야 합니다.\n게임 중 튕겼다가 같은 고유번호로 다시 들어오면 원래 색상 그대로 이어지고, 다른 사람에게는 ‘다시 연결됐어요’라고 안내합니다.\n상단 왼쪽 이동·시간은 전체가 아니라 내 개인 이동 횟수와 내 차례에 쓴 시간 합계입니다."],
     ["무르기", "한 판에 각자 5번까지 가능합니다. 지금 둔 수만 무를 수 있습니다.\n온라인은 상대가 두기 전에 요청하고, 다음 차례인 사람이 승인해야 무를 수 있습니다. 3인 이상에서는 다음 차례인 사람만 승인·거절을 정합니다. 요청은 번호를 붙여 다시 보내므로 중복 처리되지 않고, 30초 안에 답이 없으면 자동으로 취소됩니다. 승인되면 양쪽 판이 같은 상태로 맞춰집니다. 상대 연결이 끊기면 자동으로 멈춤이 됩니다."],
-    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n고른 색의 진영이 항상 제일 아래에 옵니다. 판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다.\n설정의 ‘판 그래픽 품질’에서 보통과 실물판을 고를 수 있습니다. 실물판은 웰컴 애니메이션과 같은 실물 나무판·유리구슬로 보이며, 내 말을 누르면 말이 살짝 떠오르고 갈 수 있는 칸이 금색으로 빛납니다. 빈 곳을 끌면 판이 상하좌우로 움직이고, 두 손가락이나 마우스 스크롤로 확대합니다. 실물판일 때만 앞뒤·좌우 기울기 슬라이더와 평면·살짝·입체 버튼이 나와 판 기울기를 조절할 수 있습니다. 말 모양과 말 그래픽 품질은 보통판에서 따로 고릅니다.\nPC·태블릿에서는 설정의 ‘화면 배치’에서 자동·가로배치(판 왼쪽, 나머지 오른쪽)·세로배치(판 가운데, 버튼 아래)를 직접 고를 수 있습니다."],
-    ["버튼 설명", "▶ 시작/❚❚ 멈춤: 멈춤에서 이어서 시작하고, 대전 중에는 멈춥니다. 대전이 끝난 뒤에는 새 게임을 바로 시작합니다.\n🎮 대전 방식: AI·AI끼리·한 폰·온라인 대전 종류를 고릅니다. 멈춤 상태에서만 바꿀 수 있습니다.\n✨ 새 게임: 진행 중인 대전을 버리고 처음 배치로 되돌립니다.\n↩️ 무르기: 지금 둔 수를 무릅니다. 온라인은 다음 차례인 사람이 승인해야 합니다.\n🔍 확대 초기화: 확대한 판을 원래 크기와 위치로 되돌립니다.\n🔄 판 돌리기: 판을 돌려 다른 쪽에서 봅니다. 멈춤 상태에서만 됩니다.\n? 게임 방법: 규칙과 표시 설명을 봅니다.\n☀ 화면유지: 켜면 대전 중 화면이 꺼지지 않습니다.\n⚙ 설정: 이름·아이콘·제한시간·AI 난이도·힌트·소리 등을 바꿉니다.\n버튼 감추기/보이기: 판 오른쪽 아래 버튼을 누르면 버튼 영역이 미끄러지듯 접히거나 펼쳐집니다. 감추면 시작/멈춤과 무르기만 남고 판이 커집니다. 상단 표시는 PC·태블릿에서만 커지고 핸드폰에서는 크기가 그대로입니다.\n🗣 음성 속도·목소리: 설정에서 슬라이더로 음성 속도를 조절하고 목소리 종류를 풀다운 목록에서 고를 수 있습니다. 조절하면 샘플 음성이 나옵니다. 기기마다 들리는 목소리가 다를 수 있습니다. 웹에서는 브라우저가 넘겨주는 목소리만 보이므로, 기기에 여자 목소리가 있어도 브라우저가 하나만 주면 그 하나만 고를 수 있습니다. 앱에서는 설치된 목소리가 모두 보입니다.\n✨ 웰컴 애니메이션: 처음 켤 때 실물 나무판이 약 2초간 한 바퀴 돕니다. 누르면 건너뜁니다. 설정의 다시 보기나 좌상단 🔗를 눌러 나오는 버튼으로 다시 보면, 재생이 끝난 뒤 끌어서 판을 돌려 볼 수 있고 닫기 버튼으로 닫습니다."]
+    ["화면 조작", "두 손가락으로 확대하고 끌어서 이동합니다. PC에서는 마우스 스크롤로 확대/축소하고 끌어서 이동합니다.\n‘확대 초기화’로 원래 크기로 되돌립니다.\n고른 색의 진영이 항상 제일 아래에 옵니다. 판 돌리기와 진영 깃발은 멈춤 상태에서만 눌러 돌릴 수 있습니다. 대전 중에는 눌러도 판이 돌지 않습니다.\n설정의 ‘판 그래픽 품질’에서 보통과 실물판을 고를 수 있습니다. 실물판은 웰컴 애니메이션과 같은 실물 나무판·유리구슬로 보이며, 내 말을 누르면 말이 살짝 떠오르고 갈 수 있는 칸이 금색으로 빛납니다. 빈 곳을 끌면 판이 상하좌우로 움직이고, 두 손가락이나 마우스 스크롤로 확대합니다. 실물판일 때만 앞뒤·좌우 기울기 슬라이더와 평면·살짝·입체 버튼이 나와 판 기울기를 조절할 수 있습니다. 말 모양과 말 그래픽 품질은 보통판에서 따로 고릅니다.\nPC·태블릿에서는 설정의 ‘화면 배치’에서 자동·가로배치(판 왼쪽, 나머지 오른쪽)·세로배치(판 가운데, 버튼 아래)를 직접 고를 수 있습니다.\n앱에서는 게임 중 아래 시스템 버튼이 숨겨져 판이 넓어집니다. 화면 가장자리를 쓸면 잠깐 나타났다가 다시 사라집니다."],
+    ["버튼 설명", "▶ 시작/❚❚ 멈춤: 멈춤에서 이어서 시작하고, 대전 중에는 멈춥니다. 대전이 끝난 뒤에는 새 게임을 바로 시작합니다.\n🎮 대전 방식: AI·AI끼리·한 폰·온라인 대전 종류를 고릅니다. 대전 진행 중에는 누를 수 없고, 멈춤 상태에서만 바꿀 수 있습니다.\n✨ 새 게임: 멈춤 상태나 대전이 끝난 뒤 처음 배치로 되돌립니다. 대전 진행 중에는 누를 수 없습니다.\n↩️ 무르기: 지금 둔 수를 무릅니다. 온라인은 다음 차례인 사람이 승인해야 합니다.\n🔍 확대 초기화: 확대한 판을 원래 크기와 위치로 되돌립니다.\n🔄 판 돌리기: 판을 돌려 다른 쪽에서 봅니다. 멈춤 상태에서만 됩니다.\n? 게임 방법: 규칙과 표시 설명을 봅니다.\n☀ 화면유지: 켜면 대전 중 화면이 꺼지지 않습니다.\n⚙ 설정: 이름·아이콘·제한시간·AI 난이도·힌트·소리 등을 바꿉니다.\n버튼 감추기/보이기: 판 오른쪽 아래 버튼을 누르면 버튼 영역이 미끄러지듯 접히거나 펼쳐집니다. 감추면 시작/멈춤과 무르기만 남고 판이 커집니다. 상단 표시는 PC·태블릿에서만 커지고 핸드폰에서는 크기가 그대로입니다.\n상단 표시 감추기/보이기: 상단 표시창 위 오른쪽 버튼을 누르면 차례 안내 첫 줄만 남고 아래 정보 줄들이 접혀 판이 커집니다. 다시 누르면 펼쳐집니다. 감춘 상태는 기기에 저장됩니다.\n🗣 음성 속도·목소리: 설정에서 슬라이더로 음성 속도를 조절하고 목소리 종류를 풀다운 목록에서 고를 수 있습니다. 조절하면 샘플 음성이 나옵니다. 기기마다 들리는 목소리가 다를 수 있습니다. 웹에서는 브라우저가 넘겨주는 목소리만 보이므로, 기기에 여자 목소리가 있어도 브라우저가 하나만 주면 그 하나만 고를 수 있습니다. 앱에서는 설치된 목소리가 모두 보입니다.\n✨ 웰컴 애니메이션: 처음 켤 때 실물 나무판이 약 2초간 한 바퀴 돕니다. 누르면 건너뜁니다. 설정의 다시 보기나 좌상단 🔗를 눌러 나오는 버튼으로 다시 보면, 재생이 끝난 뒤 끌어서 판을 돌리고 두 손가락이나 −/+ 버튼으로 확대해 볼 수 있으며, 가운데 % 버튼으로 확대를 초기화하고 닫기 버튼으로 닫습니다."]
   ];
   const en = [
     ["Goal", "Move all your pieces into the goal home across the board to win.\nThe start camp has a rotating orange dashed ring; the goal camp has a solid ring and a large flag in the turn color. When zoomed in and the flag is off-screen, a flag with a direction arrow appears at the edge. The goal marker is translucent so arrived pieces stay visible.\nAn opponent piece on a shared corner does not block the win.\nIn 2-player games the Last Move Draw rule is on by default: if the first player finishes first, the second player gets one last move only when they can finish in that one move. Finishing on that move draws the game; otherwise the first player wins. If the second player cannot finish in one move, the first player wins at once. If the second player finishes first, they win at once. You can turn it off in Settings; online it follows the host.\n'Left' at the top right estimates, from the current layout with pieces as jump pegs, the minimum moves each colour still needs to get all its pieces (10, 15 or 17) home; blocking can make the real number larger.\n'Win' on the second row is worked out from that Left value: fewer moves left means a higher percentage, and the side to move gets a small edge."],
     ["Moving", "Tap your piece to see legal destinations in green. Side steps and chained jumps are allowed.\nJumped pieces are not captured.\nYou cannot finish inside another colour's camp beyond its first row, but you may pass through.\nIn 17-piece games, the extra pieces finish only on the front row or the extra holes."],
-    ["Start and time limit", "The 4th match type, AI vs AI, is a 3-player game where the Red, Blue and Yellow AIs each play automatically with 15 pieces at the AI level chosen in Settings; use Start/Pause to pause or resume watching.\nPress ▶ Start to begin the game. The Start button resumes from pause, and after a game ends it starts a new game right away. Use the New Game button to abandon the game in progress and reset the board to the starting layout.\nPaused time is excluded from the elapsed time.\nWith a time limit set, the remaining seconds always show at the top left; under 15 seconds the number grows, and under 10 seconds it is larger and bolder.\nWith the time limit Off, a turn never passes on timeout. Idling over a minute warns with voice and a big counter, then pauses."],
+    ["Start and time limit", "The 4th match type, AI vs AI, is a 3-player game where the Red, Blue and Yellow AIs each play automatically with 15 pieces at the AI level chosen in Settings; use Start/Pause to pause or resume watching.\nPress ▶ Start to begin the game. The Start button resumes from pause, and after a game ends it starts a new game right away. Use the New Game button while paused or after a game ends to reset the board to the starting layout. While a game is in progress, New Game and Match Type are disabled, like Rotate.\nPaused time is excluded from the elapsed time.\nWith a time limit set, the remaining seconds show as a big number behind the top text in the empty space at the right of the top-left block, so it does not cover the text (not shown before the game starts or in AI vs AI); under 10 seconds its colour deepens slightly, with no change in size.\nWith the time limit Off, a turn never passes on timeout. Idling over a minute warns with voice and a big counter, then pauses."],
     ["Online play", "Share or enter a room code to join. When you join, you are told your assigned colour.\nThe time limit, hints, first player and Last Move Draw rule follow the host; guests cannot change them.\nThe opponent version shows beside the room code; a mismatch is announced. Both sides must use the same version.\nIf you drop out mid-game and rejoin with the same player ID, you keep your colour and the others hear that you reconnected, not that you joined.\nThe moves and time at the top left are your own move count and the total time spent on your turns, not the game totals."],
     ["Undo", "Each player may undo up to 5 times per game. Only the move just played can be undone.\nOnline, request before the next player moves; only the next player approves or declines (in 3+ player games the others do not answer). Requests carry a number so resends are not processed twice, and a request with no answer for 30 seconds is cancelled automatically. When approved, both boards are matched to the same state."],
-    ["Screen controls", "Pinch to zoom and drag to pan. On PC, use the mouse wheel to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board.\nIn Settings, Board Quality lets you choose Normal or Real Board. Real Board uses the same wooden board and glass marbles as the welcome animation: tap your piece and it lifts slightly while legal destinations glow gold. Drag empty space to move the board up, down, left or right, and pinch or use the mouse wheel to zoom. Only with Real Board do the front-back and left-right tilt sliders and the Flat, Slight and 3D buttons appear, so you can adjust the board tilt. Piece style and piece quality are chosen separately for the normal board.\nOn PC and tablet, Settings > Screen Layout lets you choose Auto, Side by Side (board on the left, the rest on the right), or Stacked (board in the middle, buttons below)."],
-    ["Buttons", "▶ Start/❚❚ Pause: resumes from pause, pauses during a game, and after a game ends starts a new game right away.\n🎮 Mode: choose AI, AI vs AI, same-device or online play. It can be changed only while paused.\n✨ New Game: abandons the game in progress and resets the board to the starting layout.\n↩️ Undo: takes back the move just played. Online, the next player must approve.\n🔍 Zoom Reset: returns the zoomed board to its original size and position.\n🔄 Rotate: turns the board to view it from another side. Works only while paused.\n? Rules: shows the rules and display explanations.\n☀ Keep Screen On: keeps the screen awake during a game.\n⚙ Settings: change your name, icon, time limit, AI level, hints, sounds and more.\nHide/Show buttons: the button at the bottom right of the board slides the button area away or back. When hidden, only Start/Pause and Undo remain and the board grows. The top display gets larger only on PC/tablet; on phones it keeps its size.\n🗣 Voice speed & voice: in Settings, use the slider to adjust how fast the voice speaks and pick a voice. A sample plays when you change it. Voices differ by device. On the web only the voices your browser provides are listed, so it may show just one even if your device has more; the app lists every installed voice.\n✨ Welcome animation: the wooden board spins once for about 2 seconds when the game opens. Tap to skip. Replay it from Settings or the button shown by the top-left 🔗, then drag to turn the board and use Close to leave."]
+    ["Screen controls", "Pinch to zoom and drag to pan. On PC, use the mouse wheel to zoom and drag to pan.\nUse Zoom Reset to return to the original size.\nRotate and camp flags work only while paused. During a game they do not turn the board.\nIn Settings, Board Quality lets you choose Normal or Real Board. Real Board uses the same wooden board and glass marbles as the welcome animation: tap your piece and it lifts slightly while legal destinations glow gold. Drag empty space to move the board up, down, left or right, and pinch or use the mouse wheel to zoom. Only with Real Board do the front-back and left-right tilt sliders and the Flat, Slight and 3D buttons appear, so you can adjust the board tilt. Piece style and piece quality are chosen separately for the normal board.\nOn PC and tablet, Settings > Screen Layout lets you choose Auto, Side by Side (board on the left, the rest on the right), or Stacked (board in the middle, buttons below).\nIn the app, the system buttons at the bottom stay hidden during play so the board is larger. Swipe from the screen edge to show them briefly."],
+    ["Buttons", "▶ Start/❚❚ Pause: resumes from pause, pauses during a game, and after a game ends starts a new game right away.\n🎮 Mode: choose AI, AI vs AI, same-device or online play. It is disabled while a game is in progress and can be changed only while paused.\n✨ New Game: resets the board to the starting layout while paused or after a game ends. It is disabled while a game is in progress.\n↩️ Undo: takes back the move just played. Online, the next player must approve.\n🔍 Zoom Reset: returns the zoomed board to its original size and position.\n🔄 Rotate: turns the board to view it from another side. Works only while paused.\n? Rules: shows the rules and display explanations.\n☀ Keep Screen On: keeps the screen awake during a game.\n⚙ Settings: change your name, icon, time limit, AI level, hints, sounds and more.\nHide/Show buttons: the button at the bottom right of the board slides the button area away or back. When hidden, only Start/Pause and Undo remain and the board grows. The top display gets larger only on PC/tablet; on phones it keeps its size.\nHide/Show top display: the button above the top display at the right folds away the information rows below, leaving only the turn row, so the board grows. Tap again to unfold. The hidden state is saved on the device.\n🗣 Voice speed & voice: in Settings, use the slider to adjust how fast the voice speaks and pick a voice. A sample plays when you change it. Voices differ by device. On the web only the voices your browser provides are listed, so it may show just one even if your device has more; the app lists every installed voice.\n✨ Welcome animation: the wooden board spins once for about 2 seconds when the game opens. Tap to skip. Replay it from Settings or the button shown by the top-left 🔗, then drag to turn the board, pinch or use the −/+ buttons to zoom, tap the % button to reset zoom, and use Close to leave."]
   ];
   // [상세주석] 제목 색상과 칸 배경 색상(빨강·파랑·초록·보라·주황·청회색)
   const colors = [["#d63031", "#fdecec"], ["#2563c8", "#e9f2fd"], ["#148c5a", "#e8f8f0"],
@@ -11646,7 +11800,7 @@ function showHelp() {
   const summaries = G.english ? [
     "Move all your pieces into the goal home across the board to win. The Left and Win values at the top show how the game is going.",
     "Tap your piece to see where it can go. Side steps and chained jumps are allowed, and jumped pieces are not captured.",
-    "Press \u25b6 Start to begin. With a time limit set, the remaining seconds show at the top left.",
+    "Press \u25b6 Start to begin. With a time limit set, the remaining seconds show as a big number in the empty space at the right of the top-left block.",
     "Join with a room code. The time limit, hints and first-player rules follow the host.",
     "Each player may undo up to 5 times per game, and only the move just played.",
     "Pinch to zoom and drag to pan. Board quality and screen layout can be chosen in Settings.",
@@ -11654,7 +11808,7 @@ function showHelp() {
   ] : [
     "내 말을 모두 반대편 목표 집으로 옮기면 이깁니다. 상단 남은수·승률로 진행 상황을 볼 수 있습니다.",
     "내 말을 누르면 갈 수 있는 곳이 표시됩니다. 옆 칸 이동과 연쇄 점프가 되고, 상대 말은 잡히지 않습니다.",
-    "\u25b6 시작을 눌러 시작합니다. 제한시간이 있으면 남은 초가 왼쪽 위에 표시됩니다.",
+    "\u25b6 시작을 눌러 시작합니다. 제한시간이 있으면 남은 초 큰 숫자가 상단 왼쪽 칸 오른쪽 빈 곳에 표시됩니다.",
     "방 번호로 참가합니다. 제한시간·힌트·선공 규칙은 방장 설정을 따릅니다.",
     "한 판에 각자 5번까지, 지금 둔 수만 무를 수 있습니다.",
     "두 손가락으로 확대하고 끌어서 이동합니다. 판 품질과 화면 배치는 설정에서 고를 수 있습니다.",
@@ -11678,7 +11832,7 @@ function showHelp() {
 }
 
 // [상세주석] 현재 웹 버전. 오래된 캐시로 열리면 새 버전을 확인해 자동으로 다시 연다
-const GAME_VERSION = "4.2.2";
+const GAME_VERSION = "4.2.22";
 (function checkWebUpdate() {
   try {
     if (sessionStorage.getItem("updateChecked") === GAME_VERSION) return;
@@ -11728,7 +11882,9 @@ function showWelcome(interactive) {
         skip: tr("건너뛰기", "Skip"), replay: tr("↻ 다시 보기", "↻ Replay"),
         close: tr("닫기", "Close"),
         tapHint: tr("화면을 누르면 건너뜁니다", "Tap to skip"),
-        dragHint: tr("끌어서 판을 돌려 보세요", "Drag to turn the board"),
+        dragHint: tr("끌어서 돌리고, 두 손가락으로 확대해 보세요", "Drag to turn, pinch to zoom"),
+        zoomOut: tr("축소", "Zoom out"), zoomReset: tr("확대 초기화", "Reset zoom"),
+        zoomIn: tr("확대", "Zoom in"),
         error: tr("장면을 그리는 중 문제가 생겼습니다: ", "Could not draw the scene: ")
       },
       onClose: close
@@ -11751,6 +11907,7 @@ $("newBtn").addEventListener("click", confirmNewGame);
 $("undoBtn").addEventListener("click", undo);
 $("zoomBtn").addEventListener("click", () => { zoom = 1; panX = 0; panY = 0; if (realBoard) realBoard.resetView(); draw(); });
 $("buttonToggleBtn").addEventListener("click", () => setButtonsHidden(!G.buttonsHidden, true));
+$("bannerToggleBtn").addEventListener("click", (e) => { e.stopPropagation(); setBannerHidden(!G.bannerHidden); });
 $("screenBtn").addEventListener("click", () => {
   G.keepScreenOn = !G.keepScreenOn;
   localStorage.setItem("keepScreenOn", G.keepScreenOn ? "1" : "0");
@@ -11761,14 +11918,15 @@ $("helpBtn").addEventListener("click", showHelp);
 // [상세주석] 제목 오른쪽 버튼을 누르면 한/영을 서로 바꾸고 저장한다
 // [상세주석] 제목 왼쪽 표시를 누르면 개발자 블로그 바로가기가 나타난다
 $("blogBtn").addEventListener("click", () => {
-  openSheet('<div style="text-align:center;padding:18px 0 8px">'
+  // [상세주석] 링크 창: 높이를 고정하고 오른쪽 위 닫기(✕) 전용 줄 아래에 두 버튼을 가운데로 둔다(4.2.18)
+  openSheet('<div class="link-sheet">'
     + '<a href="https://blog.naver.com/magixtech" target="_blank" rel="noopener" '
-    + 'style="color:#ffffff;text-decoration:none;background:#03c75a;padding:10px 24px;border-radius:999px;display:inline-block;font-size:17px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.25)">🔗 '
+    + 'style="display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 auto;text-align:center;color:#ffffff;text-decoration:none;background:#03c75a;padding:10px 24px;border-radius:999px;font-size:17px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.25)">🔗 '
     + tr("개발자블로그 바로가기", "Visit the developer blog") + "</a>"
-    + '<br><button onclick="closeSheet();showWelcome(true)" style="margin-top:14px;background:#fffaf0;color:#5c3412;border:2px solid #d9c39a;padding:10px 24px;border-radius:999px;font-size:17px;font-weight:bold;cursor:pointer">✨ '
+    + '<button onclick="closeSheet();showWelcome(true)" style="display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin:14px auto 0;background:#fffaf0;color:#5c3412;border:2px solid #d9c39a;padding:10px 24px;border-radius:999px;font-size:17px;font-weight:bold;cursor:pointer">✨ '
     + tr("웰컴 애니메이션 다시 보기", "Replay welcome animation") + "</button></div>"
     + '<div class="dlgbtns sticky-ok"><button class="primary" onclick="closeSheet()">'
-    + tr("확인", "OK") + "</button></div>");
+    + tr("확인", "OK") + "</button></div>", "link");
 });
 $("langBtn").addEventListener("click", () => {
   G.english = !G.english;
@@ -11791,6 +11949,7 @@ const restoredSession = restoreOnlineSession();
 if (!restoredSession) { applyLastMode(); newGame(); }
 updateForceLandscape();
 setButtonsHidden(G.buttonsHidden, false);
+setBannerHidden(G.bannerHidden);
 resize();
 applyWakeLock();
 // [상세주석] 처음 켤 때 웰컴 애니메이션을 보여준다(온라인 복원 중이면 건너뛴다)

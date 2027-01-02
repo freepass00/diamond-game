@@ -1,1 +1,1 @@
-{"brokers":["broker.hivemq.com","broker.emqx.io","test.mosquitto.org"],"web":["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt","wss://test.mosquitto.org:8081/mqtt"]}
+{"brokers": ["broker.hivemq.com", "broker.emqx.io", "test.mosquitto.org"], "web": ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081/mqtt"], "relay": ["https://freepassid.mycafe24.com/diamond/relay.php", "https://freepassid.dothome.co.kr/diamond/relay.php"]}
